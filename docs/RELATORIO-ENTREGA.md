@@ -1,8 +1,8 @@
 # Relatório de Entrega — Pedágio Simples v2
 
-**Última atualização:** 2026-05-26
+**Última atualização:** 2026-12-01
 **Repositório:** https://github.com/wilsonurco/pedagiosimplesv2
-**Deploy:** https://pedagio-simples-v2.vercel.app
+**Deploy:** https://pedagio-simples2.vercel.app
 
 ---
 
