@@ -53,11 +53,12 @@ interface DashboardUsuarioProps {
   onIrParaConsulta?: (placa: string) => void;
   onIrParaPagamentoDireto?: (placa: string) => void;
   dadosUsuario: any;
+  onAtualizarDadosUsuario?: (dados: Record<string, unknown>) => void;
 }
 
 
 
-export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, onIrParaCheckout, onIrParaConsulta, onIrParaPagamentoDireto, dadosUsuario }: DashboardUsuarioProps) {
+export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, onIrParaCheckout, onIrParaConsulta, onIrParaPagamentoDireto, dadosUsuario, onAtualizarDadosUsuario }: DashboardUsuarioProps) {
   const [abaSelecionada, setAbaSelecionada] = useState('home');
     
     // Garantir que sempre temos dados do usuário, mesmo que básicos
@@ -865,7 +866,14 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
       case 'veiculos':
         return <VeiculosCadastrados onIrParaConsulta={onIrParaConsulta} onIrParaPagamentoDireto={onIrParaPagamentoDireto} />;
       case 'conta':
-        return <ConfiguracoesConta dadosUsuario={usuario} onLogout={onLogout} onExcluirConta={onExcluirConta} />;
+        return (
+          <ConfiguracoesConta
+            dadosUsuario={usuario}
+            onLogout={onLogout}
+            onExcluirConta={onExcluirConta}
+            onAtualizarDadosUsuario={onAtualizarDadosUsuario}
+          />
+        );
       default:
         return renderHomeContent();
     }

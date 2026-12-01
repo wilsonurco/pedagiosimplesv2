@@ -60,6 +60,13 @@ export default function App() {
     setTelaAtual(usuarioLogado ? 'resumo-pedido' : 'cadastro');
   };
 
+  const handleAtualizarDadosUsuario = (dados: Record<string, unknown>) => {
+    setDadosUsuario((prev: Record<string, unknown> | null) => ({
+      ...(prev ?? {}),
+      ...dados,
+    }));
+  };
+
   const handleCadastroCompleto = (dados: any) => {
     setDadosUsuario(dados);
     setUsuarioLogado(true);
@@ -385,6 +392,7 @@ export default function App() {
           onIrParaConsulta={handleIrParaConsulta}
           onIrParaPagamentoDireto={handleIrParaPagamentoDireto}
           dadosUsuario={dadosUsuario}
+          onAtualizarDadosUsuario={handleAtualizarDadosUsuario}
         />
       </>
     );

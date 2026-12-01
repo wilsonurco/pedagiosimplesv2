@@ -7,11 +7,19 @@ import { Progress } from "./ui/progress";
 import { 
   ArrowLeft, User, Smartphone, Lock, Shield, ShieldCheck, 
   CheckCircle, XCircle, Eye, EyeOff, Loader2, ArrowRight, 
-  Car, Mail, Check, RefreshCw, KeyRound
+  Car, Mail, Check, RefreshCw, KeyRound, MapPin
 } from "lucide-react";
 import logoPedagioSimples from "../assets/logo-pedagio-simples.svg";
 import { useState, useMemo, useEffect } from "react";
 import { validarPlaca, formatarPlacaInput } from "../utils/placaValidation";
+import { EnderecoFormSection } from "./EnderecoFormSection";
+import { consultarViaCep } from "../utils/enderecoCep";
+import {
+  enderecoVazio,
+  validarEnderecoFormulario,
+  prepararEnderecoParaPersistencia,
+  type EnderecoFormState,
+} from "../utils/enderecoValidation";
 
 interface CadastroUsuarioProps {
   onBack: () => void;
@@ -75,6 +83,39 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
     numero: false,
     especial: false
   });
+
+  const [endereco, setEndereco] = useState<EnderecoFormState>({ ...enderecoVazio });
+  const [consultandoCEP, setConsultandoCEP] = useState(false);
+  const [modoManualEndereco, setModoManualEndereco] = useState(false);
+  const [falhaConsultaCep, setFalhaConsultaCep] = useState<
+    'nao_encontrado' | 'timeout' | 'erro' | null
+  >(null);
+  const [enderecoAutoPreenchido, setEnderecoAutoPreenchido] = useState(false);
+
+  const consultarCepCadastro = async (cep: string) => {
+    const cepNumeros = cep.replace(/\D/g, '');
+    if (cepNumeros.length !== 8) return;
+
+    setConsultandoCEP(true);
+    const resultado = await consultarViaCep(cep);
+    setConsultandoCEP(false);
+
+    if (resultado.status === 'ok') {
+      setEndereco((prev) => ({
+        ...prev,
+        endereco: resultado.data.logradouro || prev.endereco,
+        bairro: resultado.data.bairro || prev.bairro,
+        cidade: resultado.data.localidade || prev.cidade,
+        estado: resultado.data.uf || prev.estado,
+      }));
+      setEnderecoAutoPreenchido(true);
+      setFalhaConsultaCep(null);
+      setModoManualEndereco(false);
+    } else {
+      setFalhaConsultaCep(resultado.status);
+      setEnderecoAutoPreenchido(false);
+    }
+  };
 
   // Sincronizar placa consultada
   useEffect(() => {
@@ -479,6 +520,8 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       if (formData.senha !== formData.confirmarSenha) return false;
       return true;
     } else if (etapaAtual === 4) {
+      return Object.keys(validarEnderecoFormulario(endereco)).length === 0;
+    } else if (etapaAtual === 5) {
       if (formData.pularCadastroVeiculo) return true;
       if (!formData.placa.trim()) return false;
       const placaValidacao = validarPlaca(formData.placa);
@@ -523,6 +566,8 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
         newErrors.confirmarSenha = 'Senhas não coincidem';
       }
     } else if (etapaAtual === 4) {
+      Object.assign(newErrors, validarEnderecoFormulario(endereco));
+    } else if (etapaAtual === 5) {
       if (!formData.pularCadastroVeiculo) {
         if (!formData.placa.trim()) {
           newErrors.placa = 'Placa é obrigatória';
@@ -570,16 +615,33 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       progress += (fieldsCompleted / 2) * 25;
     } else if (etapaAtual === 4) {
       progress = 75;
+      const errosEnd = validarEnderecoFormulario(endereco);
+      const totalCampos = 5;
+      let ok = 0;
+      if (endereco.cep.replace(/\D/g, '').length === 8) ok++;
+      if (endereco.endereco.trim()) ok++;
+      if (endereco.cidade.trim()) ok++;
+      if (endereco.estado.trim()) ok++;
+      if (
+        endereco.semNumero ||
+        endereco.numero.replace(/\D/g, '').length > 0
+      ) {
+        ok++;
+      }
+      progress += (ok / totalCampos) * 10;
+      if (Object.keys(errosEnd).length === 0) progress = 85;
+    } else if (etapaAtual === 5) {
+      progress = 85;
       if (formData.pularCadastroVeiculo) {
         progress = 100;
       } else if (formData.placa.trim()) {
         const placaValidacaoLocal = validarPlaca(formData.placa);
-        progress = placaValidacaoLocal.isValid ? 100 : 85;
+        progress = placaValidacaoLocal.isValid ? 100 : 92;
       }
     }
 
     return Math.max(0, Math.min(100, progress));
-  }, [etapaAtual, formData.nome, formData.email, formData.telefone, formData.cpf, formData.aceitaTermos, formData.senha, formData.confirmarSenha, formData.placa, formData.pularCadastroVeiculo, emailValido, cpfValido, telefoneValido, codigoEnviado, codigoValido, formData.dataNascimento]);
+  }, [etapaAtual, formData.nome, formData.email, formData.telefone, formData.cpf, formData.aceitaTermos, formData.senha, formData.confirmarSenha, formData.placa, formData.pularCadastroVeiculo, emailValido, cpfValido, telefoneValido, codigoEnviado, codigoValido, formData.dataNascimento, endereco]);
 
   const handleNextStep = () => {
     if (etapaAtual === 1 && emailValidando) {
@@ -597,28 +659,42 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
     setEtapaAtual(prev => prev - 1);
   };
 
+  const montarDadosCadastro = () => {
+    const prep = prepararEnderecoParaPersistencia(endereco);
+    if (!prep.ok) {
+      setErrors(prep.errors);
+      return null;
+    }
+    return {
+      ...formData,
+      ...prep.data,
+      canalValidacao: canalValidacao || 'whatsapp',
+      codigoValido: true,
+    };
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!validateCurrentStep()) return;
 
+    const dados = montarDadosCadastro();
+    if (!dados) return;
+
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
-      onCadastrar({
-        ...formData,
-        canalValidacao: canalValidacao || 'whatsapp',
-        codigoValido: true
-      });
+      onCadastrar(dados);
     }, 1500);
   };
 
   const handlePularVeiculo = () => {
+    const dadosBase = montarDadosCadastro();
+    if (!dadosBase) return;
+
     const dadosFinais = {
-      ...formData,
+      ...dadosBase,
       placa: '',
       pularCadastroVeiculo: true,
-      canalValidacao: canalValidacao || 'whatsapp',
-      codigoValido: true
     };
     setFormData(dadosFinais);
     setLoading(true);
@@ -633,7 +709,8 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       case 1: return 'Dados pessoais';
       case 2: return 'Validação do cadastro';
       case 3: return 'Senha e confirmação';
-      case 4: return 'Confirmar veículo';
+      case 4: return 'Endereço';
+      case 5: return 'Confirmar veículo';
       default: return '';
     }
   };
@@ -643,7 +720,8 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       case 1: return <User className="h-6 w-6 text-[#5B2E8C]" />;
       case 2: return <ShieldCheck className="h-6 w-6 text-[#5B2E8C]" />;
       case 3: return <Lock className="h-6 w-6 text-[#5B2E8C]" />;
-      case 4: return <Car className="h-6 w-6 text-[#5B2E8C]" />;
+      case 4: return <MapPin className="h-6 w-6 text-[#5B2E8C]" />;
+      case 5: return <Car className="h-6 w-6 text-[#5B2E8C]" />;
       default: return null;
     }
   };
@@ -690,7 +768,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
           <div className="mb-6 sm:mb-8">
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <span className="text-xs sm:text-sm font-medium text-[#1A1B23]">
-                Etapa {etapaAtual} de 4
+                Etapa {etapaAtual} de 5
               </span>
               <span className="text-xs sm:text-sm text-[#8A8B95]">
                 {Math.round(progressoCalculado)}% concluído
@@ -708,7 +786,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
               </CardTitle>
             </CardHeader>
             <CardContent className="px-3.5 sm:px-6 pb-6">
-              <form onSubmit={etapaAtual === 4 ? handleSubmit : (e) => { e.preventDefault(); handleNextStep(); }} className="space-y-6">
+              <form onSubmit={etapaAtual === 5 ? handleSubmit : (e) => { e.preventDefault(); handleNextStep(); }} className="space-y-6">
                 
                 {/* Etapa 1: Dados Pessoais */}
                 {etapaAtual === 1 && (
@@ -1378,8 +1456,41 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
                   </div>
                 )}
 
-                {/* Etapa 4: Confirmação da Placa */}
+                {/* Etapa 4: Endereço */}
                 {etapaAtual === 4 && (
+                  <div className="space-y-4">
+                    <EnderecoFormSection
+                      values={endereco}
+                      onChange={(patch) => {
+                        setEndereco((prev) => ({ ...prev, ...patch }));
+                        Object.keys(patch).forEach((key) => {
+                          if (errors[key]) {
+                            setErrors((prev) => ({ ...prev, [key]: '' }));
+                          }
+                        });
+                      }}
+                      errors={errors}
+                      habilitado
+                      consultandoCEP={consultandoCEP}
+                      onCepChange={(cep) => {
+                        setModoManualEndereco(false);
+                        setFalhaConsultaCep(null);
+                        setEnderecoAutoPreenchido(false);
+                        if (cep.replace(/\D/g, '').length === 8) {
+                          consultarCepCadastro(cep);
+                        }
+                      }}
+                      bloquearCamposAutoPreenchidos={enderecoAutoPreenchido}
+                      modoManualEndereco={modoManualEndereco}
+                      onAtivarModoManual={() => setModoManualEndereco(true)}
+                      falhaConsultaCep={falhaConsultaCep}
+                      showManualCepHints
+                    />
+                  </div>
+                )}
+
+                {/* Etapa 5: Confirmação da Placa */}
+                {etapaAtual === 5 && (
                   <div className="space-y-6">
                     {/* Mensagem explicativa */}
                     <div className="bg-[#F4EFFB] border border-[#C9AEEA] rounded-lg p-4">
@@ -1495,6 +1606,21 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
                   )}
 
                   {etapaAtual === 4 && (
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={!isCurrentStepValid()}
+                      className={`w-full py-3.5 sm:py-4 text-base sm:text-lg rounded-xl font-medium transition-colors ${
+                        isCurrentStepValid()
+                          ? 'bg-[#5B2E8C] hover:bg-[#8B5FFF] text-white shadow-md'
+                          : 'bg-[#C6C7CF] text-[#8A8B95] cursor-not-allowed'
+                      }`}
+                    >
+                      Continuar <ArrowRight className="h-5 w-5 ml-2" />
+                    </Button>
+                  )}
+
+                  {etapaAtual === 5 && (
                     <>
                       <Button
                         type="submit"

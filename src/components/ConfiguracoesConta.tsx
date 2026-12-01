@@ -24,26 +24,52 @@ import {
   XCircle,
   Zap
 } from "lucide-react";
+import { EnderecoFormSection } from "./EnderecoFormSection";
+import { consultarViaCep } from "../utils/enderecoCep";
+import {
+  estadoEnderecoFromPersistido,
+  validarEnderecoFormulario,
+  type EnderecoFormState,
+} from "../utils/enderecoValidation";
+import { salvarEnderecoUsuario } from "../services/usuarioEndereco";
 
 interface ConfiguracoesContaProps {
   dadosUsuario: any;
   onLogout: () => void;
   onExcluirConta: () => void;
+  onAtualizarDadosUsuario?: (dados: Record<string, unknown>) => void;
 }
 
-export function ConfiguracoesConta({ dadosUsuario, onLogout, onExcluirConta }: ConfiguracoesContaProps) {
+export function ConfiguracoesConta({
+  dadosUsuario,
+  onLogout,
+  onExcluirConta,
+  onAtualizarDadosUsuario,
+}: ConfiguracoesContaProps) {
+  const enderecoInicial = estadoEnderecoFromPersistido(dadosUsuario ?? {});
+
   const [dadosPessoais, setDadosPessoais] = useState({
     nome: dadosUsuario?.nome || '',
     email: dadosUsuario?.email || '',
     telefone: dadosUsuario?.telefone || '',
     cpf: dadosUsuario?.cpf || '',
-    cep: dadosUsuario?.cep || '',
-    endereco: dadosUsuario?.endereco || '',
-    numero: dadosUsuario?.numero || '',
-    bairro: dadosUsuario?.bairro || '',
-    cidade: dadosUsuario?.cidade || '',
-    estado: dadosUsuario?.estado || ''
+    ...enderecoInicial,
   });
+
+  const enderecoFromUsuario = (): EnderecoFormState => ({
+    cep: dadosPessoais.cep,
+    endereco: dadosPessoais.endereco,
+    numero: dadosPessoais.numero,
+    complemento: dadosPessoais.complemento,
+    semNumero: dadosPessoais.semNumero,
+    bairro: dadosPessoais.bairro,
+    cidade: dadosPessoais.cidade,
+    estado: dadosPessoais.estado,
+  });
+
+  const patchEndereco = (patch: Partial<EnderecoFormState>) => {
+    setDadosPessoais((prev) => ({ ...prev, ...patch }));
+  };
 
   const [senhas, setSenhas] = useState({
     senhaAtual: '',
@@ -92,12 +118,8 @@ export function ConfiguracoesConta({ dadosUsuario, onLogout, onExcluirConta }: C
     return numbers.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
   };
 
-  const formatCEP = (value: string) => {
-    const numbers = value.replace(/\D/g, '');
-    return numbers.replace(/(\d{5})(\d{3})/, '$1-$2');
-  };
-
   const [consultandoCEP, setConsultandoCEP] = useState(false);
+  const [errosEndereco, setErrosEndereco] = useState<Record<string, string>>({});
 
   // Função para validar e-mail
   const validarEmail = async (email: string) => {
@@ -250,42 +272,54 @@ export function ConfiguracoesConta({ dadosUsuario, onLogout, onExcluirConta }: C
 
   const consultarCEP = async (cep: string) => {
     const cepNumeros = cep.replace(/\D/g, '');
-    
     if (cepNumeros.length !== 8) return;
 
     setConsultandoCEP(true);
+    const resultado = await consultarViaCep(cep);
+    setConsultandoCEP(false);
 
-    try {
-      // Add timeout to prevent hanging
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-      
-      const response = await fetch(`https://viacep.com.br/ws/${cepNumeros}/json/`, {
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-      
-      const data = await response.json();
-
-      if (!data.erro) {
-        // Preencher automaticamente os campos de endereço
-        setDadosPessoais(prev => ({
-          ...prev,
-          endereco: data.logradouro || prev.endereco,
-          bairro: data.bairro || prev.bairro,
-          cidade: data.localidade || prev.cidade,
-          estado: data.uf || prev.estado
-        }));
-      }
-    } catch (error) {
-      if (error.name === 'AbortError') {
-        console.error('CEP consultation timed out:', error);
-      } else {
-        console.error('Erro ao consultar CEP:', error);
-      }
-    } finally {
-      setConsultandoCEP(false);
+    if (resultado.status === 'ok') {
+      setDadosPessoais((prev) => ({
+        ...prev,
+        endereco: resultado.data.logradouro || prev.endereco,
+        bairro: resultado.data.bairro || prev.bairro,
+        cidade: resultado.data.localidade || prev.cidade,
+        estado: resultado.data.uf || prev.estado,
+      }));
     }
+  };
+
+  const cancelarEdicaoEndereco = () => {
+    const restaurado = estadoEnderecoFromPersistido(dadosUsuario ?? {});
+    setDadosPessoais((prev) => ({ ...prev, ...restaurado }));
+    setErrosEndereco({});
+    setEditandoEndereco(false);
+  };
+
+  const salvarEndereco = () => {
+    const estado = enderecoFromUsuario();
+    const erros = validarEnderecoFormulario(estado);
+    if (Object.keys(erros).length > 0) {
+      setErrosEndereco(erros);
+      toast.error('Revise os campos de endereço antes de salvar');
+      return;
+    }
+
+    const resultado = salvarEnderecoUsuario(dadosUsuario ?? {}, estado);
+    if (!resultado.ok) {
+      setErrosEndereco(resultado.errors);
+      toast.error('Não foi possível salvar o endereço');
+      return;
+    }
+
+    onAtualizarDadosUsuario?.(resultado.usuario);
+    setDadosPessoais((prev) => ({
+      ...prev,
+      ...resultado.usuario,
+    }));
+    setErrosEndereco({});
+    toast.success('Endereço atualizado com sucesso!');
+    setEditandoEndereco(false);
   };
 
   const handleSalvarPerfil = () => {
@@ -614,121 +648,34 @@ export function ConfiguracoesConta({ dadosUsuario, onLogout, onExcluirConta }: C
             <MapPin className="h-5 w-5" />
             Endereço
           </CardTitle>
-          <Button 
-            variant="outline" 
-            onClick={() => setEditandoEndereco(!editandoEndereco)}
+          <Button
+            variant="outline"
+            onClick={() =>
+              editandoEndereco ? cancelarEdicaoEndereco() : setEditandoEndereco(true)
+            }
           >
             <Edit className="h-4 w-4 mr-2" />
             {editandoEndereco ? 'Cancelar' : 'Editar'}
           </Button>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="cep">CEP</Label>
-              <div className="relative">
-                <Input
-                  id="cep"
-                  value={dadosPessoais.cep}
-                  onChange={(e) => {
-                    const cepFormatado = formatCEP(e.target.value);
-                    setDadosPessoais(prev => ({ ...prev, cep: cepFormatado }));
-                    
-                    // Consultar automaticamente quando CEP estiver completo
-                    if (cepFormatado.replace(/\D/g, '').length === 8 && editandoEndereco) {
-                      consultarCEP(cepFormatado);
-                    }
-                  }}
-                  disabled={!editandoEndereco}
-                  placeholder="00000-000"
-                  maxLength={9}
-                />
-                {consultandoCEP && (
-                  <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#5B2E8C]"></div>
-                  </div>
-                )}
-              </div>
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="estado">Estado</Label>
-              <Input
-                id="estado"
-                value={dadosPessoais.estado}
-                onChange={(e) => setDadosPessoais(prev => ({ 
-                  ...prev, 
-                  estado: e.target.value.toUpperCase() 
-                }))}
-                disabled={!editandoEndereco}
-                placeholder="SP"
-                maxLength={2}
-              />
-            </div>
-            
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="endereco">Endereço</Label>
-              <Input
-                id="endereco"
-                value={dadosPessoais.endereco}
-                onChange={(e) => setDadosPessoais(prev => ({ ...prev, endereco: e.target.value }))}
-                disabled={!editandoEndereco}
-                placeholder="Rua, Avenida, Travessa"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="numero">Número</Label>
-              <Input
-                id="numero"
-                value={dadosPessoais.numero}
-                onChange={(e) => setDadosPessoais(prev => ({ ...prev, numero: e.target.value }))}
-                disabled={!editandoEndereco}
-                placeholder="Nº"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="bairro">Bairro</Label>
-              <Input
-                id="bairro"
-                value={dadosPessoais.bairro}
-                onChange={(e) => setDadosPessoais(prev => ({ ...prev, bairro: e.target.value }))}
-                disabled={!editandoEndereco}
-                placeholder="Nome do bairro"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="cidade">Cidade</Label>
-              <Input
-                id="cidade"
-                value={dadosPessoais.cidade}
-                onChange={(e) => setDadosPessoais(prev => ({ ...prev, cidade: e.target.value }))}
-                disabled={!editandoEndereco}
-                placeholder="Nome da cidade"
-              />
-            </div>
-          </div>
+          <EnderecoFormSection
+            values={enderecoFromUsuario()}
+            onChange={patchEndereco}
+            errors={errosEndereco}
+            habilitado={editandoEndereco}
+            consultandoCEP={consultandoCEP}
+            onCepChange={(cep) => {
+              if (cep.replace(/\D/g, '').length === 8 && editandoEndereco) {
+                consultarCEP(cep);
+              }
+            }}
+          />
 
           {editandoEndereco && (
             <div className="flex gap-3 mt-6">
-              <Button 
-                onClick={() => {
-                  // Validação básica
-                  if (!dadosPessoais.cep || !dadosPessoais.endereco || !dadosPessoais.cidade || !dadosPessoais.estado) {
-                    toast.error('Por favor, preencha todos os campos obrigatórios');
-                    return;
-                  }
-
-                  // Simular salvamento
-                  toast.success('Endereço atualizado com sucesso!');
-                  setEditandoEndereco(false);
-                }}
-              >
-                Salvar Alterações
-              </Button>
-              <Button variant="outline" onClick={() => setEditandoEndereco(false)}>
+              <Button onClick={salvarEndereco}>Salvar Alterações</Button>
+              <Button variant="outline" onClick={cancelarEdicaoEndereco}>
                 Cancelar
               </Button>
             </div>
