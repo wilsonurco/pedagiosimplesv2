@@ -40,7 +40,7 @@ import { HeaderConcessionaria } from "./HeaderConcessionaria";
 import { MeuPerfilModal } from "./MeuPerfilModal";
 import { GestaoUsuarios } from "./GestaoUsuarios";
 import { PagamentosPendentesConcessionaria } from "./PagamentosPendentesConcessionaria";
-import { ResumoTotalConsulta } from "./ResumoTotalConsulta";
+import { PainelFiltrosComResumo } from "./PainelFiltrosComResumo";
 import { Usuario } from "../types/usuario";
 import {
   PEDIDOS_PAGOS_BACKOFFICE,
@@ -723,31 +723,28 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
               </div>
             </div>
 
-            {/* Card de filtros */}
-            <div className="bg-white rounded-xl border border-[#DCDDE3] px-6 py-5">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-7 h-7 bg-[#F7F5FB] rounded-lg flex items-center justify-center flex-shrink-0">
-                    <Calendar className="h-3.5 w-3.5 text-[#5B2E8C]" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-[#5B2E8C]">Filtros</p>
-                    <p className="text-xs text-[#8A8B95]">Selecione o período e filtros</p>
-                  </div>
-                </div>
-                <button aria-label="Pesquisar" className="w-8 h-8 bg-[#F7F5FB] hover:bg-[#5B2E8C] text-[#5B2E8C] hover:text-white rounded-lg flex items-center justify-center transition-colors">
-                  <Search className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <PainelFiltrosComResumo
+              subtitulo="Selecione o período e filtros"
+              resumo={{
+                rotulo: "Total pago no período",
+                valor: totalValorFiltrado,
+                contagem: pedidosFiltrados.length,
+                contagemUnidade: "pedidos",
+                detalheOpcional:
+                  totalPassagensFiltradas > 0
+                    ? `${totalPassagensFiltradas} passagens quitadas · ${MESES_LABEL[filtroMes] ?? filtroMes}`
+                    : `Com base em ${MESES_LABEL[filtroMes] ?? filtroMes} e nos filtros aplicados`,
+              }}
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2">
                 <div>
-                  <label htmlFor="filtro-mes" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Mês</label>
+                  <label htmlFor="filtro-mes" className="block text-xs font-medium text-[#8A8B95] mb-1">Mês</label>
                   <div className="relative">
                     <select
                       id="filtro-mes"
                       value={filtroMes}
                       onChange={(e) => handleFiltroMes(e.target.value)}
-                      className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
+                      className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
                     >
                       {Object.entries(MESES_LABEL).map(([val, label]) => (
                         <option key={val} value={val}>{label}</option>
@@ -757,7 +754,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="filtro-dia" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Dia (pagamento)</label>
+                  <label htmlFor="filtro-dia" className="block text-xs font-medium text-[#8A8B95] mb-1">Dia (pagamento)</label>
                   <div className="relative flex items-center">
                     <input
                       id="filtro-dia"
@@ -766,7 +763,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                       min={minDate}
                       max={maxDate}
                       onChange={(e) => { setFiltroData(e.target.value); setPaginaPedidos(1); }}
-                      className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
+                      className="w-full border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
                     />
                     {filtroData && (
                       <button
@@ -780,14 +777,14 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="filtro-data-passagem" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Data de passagem</label>
+                  <label htmlFor="filtro-data-passagem" className="block text-xs font-medium text-[#8A8B95] mb-1">Data de passagem</label>
                   <div className="relative flex items-center">
                     <input
                       id="filtro-data-passagem"
                       type="date"
                       value={filtroDataPassagem}
                       onChange={(e) => { setFiltroDataPassagem(e.target.value); setPaginaPedidos(1); }}
-                      className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
+                      className="w-full border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
                     />
                     {filtroDataPassagem && (
                       <button
@@ -802,25 +799,25 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="filtro-placa" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Placa</label>
+                  <label htmlFor="filtro-placa" className="block text-xs font-medium text-[#8A8B95] mb-1">Placa</label>
                   <input
                     id="filtro-placa"
                     type="text"
                     placeholder="Buscar por placa"
                     value={filtroPlaca}
                     onChange={(e) => { setFiltroPlaca(e.target.value.toUpperCase()); setPaginaPedidos(1); }}
-                    className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] placeholder-[#C6C7CF] focus:outline-none focus:border-[#5B2E8C]"
+                    className="w-full border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] placeholder-[#C6C7CF] focus:outline-none focus:border-[#5B2E8C]"
                     maxLength={8}
                   />
                 </div>
                 <div>
-                  <label htmlFor="filtro-metodo" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Forma de pagamento</label>
+                  <label htmlFor="filtro-metodo" className="block text-xs font-medium text-[#8A8B95] mb-1">Forma de pagamento</label>
                   <div className="relative">
                     <select
                       id="filtro-metodo"
                       value={filtroMetodo}
                       onChange={(e) => { setFiltroMetodo(e.target.value as typeof filtroMetodo); setPaginaPedidos(1); }}
-                      className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
+                      className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
                     >
                       <option value="todos">Todas as formas</option>
                       <option value="pix">PIX</option>
@@ -829,19 +826,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                   </div>
                 </div>
               </div>
-            </div>
-
-            <ResumoTotalConsulta
-              rotulo="Total pago no período"
-              valor={totalValorFiltrado}
-              contagem={pedidosFiltrados.length}
-              contagemUnidade="pedidos"
-              detalheOpcional={
-                totalPassagensFiltradas > 0
-                  ? `${totalPassagensFiltradas} passagens quitadas · ${MESES_LABEL[filtroMes] ?? filtroMes}`
-                  : `Com base em ${MESES_LABEL[filtroMes] ?? filtroMes} e nos filtros aplicados`
-              }
-            />
+            </PainelFiltrosComResumo>
 
             {/* Resultados */}
             {pedidosFiltrados.length === 0 ? (
