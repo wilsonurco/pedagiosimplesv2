@@ -1,11 +1,13 @@
 import { useMemo, useState, useCallback } from "react";
 import {
+  Calendar,
   ChevronDown,
   Clock,
   Download,
   FileText,
   Hash,
   MapPin,
+  Search,
   X,
 } from "lucide-react";
 import { PASSAGENS_PENDENTES } from "../data/concessionariaMock";
@@ -15,7 +17,7 @@ import {
   limitesMesIso,
 } from "../utils/concessionariaFiltros";
 import { exportarPagamentosPendentes } from "../utils/exportRepasse";
-import { PainelFiltrosComResumo } from "./PainelFiltrosComResumo";
+import { ResumoTotalConsulta } from "./ResumoTotalConsulta";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -131,27 +133,30 @@ export function PagamentosPendentesConcessionaria() {
         </div>
       </div>
 
-      <PainelFiltrosComResumo
-        subtitulo="Combine os campos para refinar a busca (AND)"
-        resumo={{
-          rotulo: "Total pendente no período",
-          valor: totalValor,
-          contagem: passagensFiltradas.length,
-          contagemUnidade: "passagens",
-          detalheOpcional: MESES_LABEL[filtroMes]
-            ? `Com base em ${MESES_LABEL[filtroMes]} e nos filtros aplicados`
-            : undefined,
-        }}
-      >
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2">
+      <div className="bg-white rounded-xl border border-[#DCDDE3] px-6 py-5">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 bg-[#F7F5FB] rounded-lg flex items-center justify-center flex-shrink-0">
+              <Calendar className="h-3.5 w-3.5 text-[#5B2E8C]" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[#5B2E8C]">Filtros</p>
+              <p className="text-xs text-[#8A8B95]">Combine os campos para refinar a busca (AND)</p>
+            </div>
+          </div>
+          <button type="button" aria-label="Pesquisar" className="w-8 h-8 bg-[#F7F5FB] hover:bg-[#5B2E8C] text-[#5B2E8C] hover:text-white rounded-lg flex items-center justify-center transition-colors">
+            <Search className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div>
-            <label htmlFor="pend-mes" className="block text-xs font-medium text-[#8A8B95] mb-1">Mês</label>
+            <label htmlFor="pend-mes" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Mês</label>
             <div className="relative">
               <select
                 id="pend-mes"
                 value={filtroMes}
                 onChange={(e) => handleFiltroMes(e.target.value)}
-                className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
+                className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
               >
                 {Object.entries(MESES_LABEL).map(([val, label]) => (
                   <option key={val} value={val}>{label}</option>
@@ -161,7 +166,7 @@ export function PagamentosPendentesConcessionaria() {
             </div>
           </div>
           <div>
-            <label htmlFor="pend-dia-entrada" className="block text-xs font-medium text-[#8A8B95] mb-1">Dia (entrada no portal)</label>
+            <label htmlFor="pend-dia-entrada" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Dia (entrada no portal)</label>
             <div className="relative flex items-center">
               <input
                 id="pend-dia-entrada"
@@ -170,7 +175,7 @@ export function PagamentosPendentesConcessionaria() {
                 min={minDate}
                 max={maxDate}
                 onChange={(e) => { setFiltroDataEntrada(e.target.value); setPagina(1); }}
-                className="w-full border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
+                className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
               />
               {filtroDataEntrada && (
                 <button type="button" onClick={() => { setFiltroDataEntrada(""); setPagina(1); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8B95] hover:text-[#5B2E8C]" title="Limpar">
@@ -180,25 +185,25 @@ export function PagamentosPendentesConcessionaria() {
             </div>
           </div>
           <div>
-            <label htmlFor="pend-placa" className="block text-xs font-medium text-[#8A8B95] mb-1">Placa</label>
+            <label htmlFor="pend-placa" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Placa</label>
             <input
               id="pend-placa"
               type="text"
               placeholder="Buscar por placa"
               value={filtroPlaca}
               onChange={(e) => { setFiltroPlaca(e.target.value.toUpperCase()); setPagina(1); }}
-              className="w-full border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] placeholder-[#C6C7CF] focus:outline-none focus:border-[#5B2E8C]"
+              className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] placeholder-[#C6C7CF] focus:outline-none focus:border-[#5B2E8C]"
               maxLength={8}
             />
           </div>
           <div>
-            <label htmlFor="pend-tipo" className="block text-xs font-medium text-[#8A8B95] mb-1">Tipo de estrutura</label>
+            <label htmlFor="pend-tipo" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Tipo de estrutura</label>
             <div className="relative">
               <select
                 id="pend-tipo"
                 value={filtroTipo}
                 onChange={(e) => { setFiltroTipo(e.target.value as typeof filtroTipo); setPagina(1); }}
-                className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
+                className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
               >
                 <option value="todos">Todos</option>
                 <option value="praca">Praça de Pedágio</option>
@@ -208,14 +213,14 @@ export function PagamentosPendentesConcessionaria() {
             </div>
           </div>
           <div>
-            <label htmlFor="pend-data-passagem" className="block text-xs font-medium text-[#8A8B95] mb-1">Data de passagem</label>
+            <label htmlFor="pend-data-passagem" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Data de passagem</label>
             <div className="relative flex items-center">
               <input
                 id="pend-data-passagem"
                 type="date"
                 value={filtroDataPassagem}
                 onChange={(e) => { setFiltroDataPassagem(e.target.value); setPagina(1); }}
-                className="w-full border border-[#DCDDE3] rounded-lg px-2.5 py-1.5 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
+                className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
               />
               {filtroDataPassagem && (
                 <button type="button" onClick={() => { setFiltroDataPassagem(""); setPagina(1); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8B95] hover:text-[#5B2E8C]" title="Limpar">
@@ -225,7 +230,19 @@ export function PagamentosPendentesConcessionaria() {
             </div>
           </div>
         </div>
-      </PainelFiltrosComResumo>
+      </div>
+
+      <ResumoTotalConsulta
+        rotulo="Total pendente no período"
+        valor={totalValor}
+        contagem={passagensFiltradas.length}
+        contagemUnidade="passagens"
+        detalheOpcional={
+          MESES_LABEL[filtroMes]
+            ? `Com base em ${MESES_LABEL[filtroMes]} e nos filtros aplicados`
+            : undefined
+        }
+      />
 
       {passagensFiltradas.length === 0 ? (
         <div className="bg-white rounded-xl border border-[#DCDDE3] px-6 py-16 text-center">
