@@ -25,6 +25,7 @@ export interface ModuloSistema {
 export const MODULOS_SISTEMA: ModuloSistema[] = [
   { id: "repasse", nome: "Repasse", descricao: "Relatórios e conciliação de repasses de pedágio" },
   { id: "pedidos-pagos", nome: "Pedidos Pagos", descricao: "Consulta de transações quitadas e comprovantes" },
+  { id: "pagamentos-pendentes", nome: "Pagamentos Pendentes", descricao: "Passagens aguardando quitação no portal" },
   { id: "gestao-usuarios", nome: "Gestão de Usuários", descricao: "Gerenciamento de contas, perfis e permissões" },
   { id: "configuracoes", nome: "Configurações", descricao: "Configurações gerais da conta da concessionária" },
   { id: "relatorios", nome: "Relatórios", descricao: "Relatórios gerenciais e exportação de dados" },
@@ -80,7 +81,7 @@ export function getModulosPorPerfil(perfil: string, listaPerfis: PerfilModulo[] 
 
   switch (perfil) {
     case "Administrador":
-      return ["Repasse", "Pedidos Pagos", "Gestão de Usuários", "Configurações"];
+      return ["Repasse", "Pedidos Pagos", "Pagamentos Pendentes", "Gestão de Usuários", "Configurações"];
     case "Analista":
       return ["Repasse", "Pedidos Pagos", "Relatórios"];
     case "Ouvidoria":
