@@ -7,7 +7,7 @@ import { Progress } from "./ui/progress";
 import { 
   ArrowLeft, User, Smartphone, Lock, Shield, ShieldCheck, 
   CheckCircle, XCircle, Eye, EyeOff, Loader2, ArrowRight, 
-  Car, Mail, Check, RefreshCw, KeyRound
+  Car, Mail, Check, RefreshCw, KeyRound, MapPin
 } from "lucide-react";
 import logoPedagioSimples from "../assets/logo-pedagio-simples.svg";
 import { useState, useMemo, useEffect } from "react";
@@ -36,6 +36,12 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
     telefone: '',
     cpf: '',
     dataNascimento: '',
+    cep: '',
+    endereco: '',
+    numero: '',
+    bairro: '',
+    cidade: '',
+    estado: '',
     senha: '',
     confirmarSenha: '',
     placa: '',
@@ -46,6 +52,9 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [consultandoCEP, setConsultandoCEP] = useState(false);
+  const [cepNaoEncontrado, setCepNaoEncontrado] = useState(false);
+  const [preenchimentoManual, setPreenchimentoManual] = useState(false);
   const [cpfBuscando, setCpfBuscando] = useState(false);
   const [cpfAutoPreenchido, setCpfAutoPreenchido] = useState<string[]>([]);
   const [cpfValido, setCpfValido] = useState<boolean | null>(null);
@@ -126,6 +135,74 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       return numbers.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
     }
     return numbers.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+  };
+
+  const formatCEP = (value: string) => {
+    const numbers = value.replace(/\D/g, '');
+    return numbers.replace(/(\d{5})(\d{3})/, '$1-$2');
+  };
+
+  const consultarCEP = async (cep: string) => {
+    const cepNumeros = cep.replace(/\D/g, '');
+    if (cepNumeros.length !== 8) return;
+
+    setConsultandoCEP(true);
+    setErrors(prev => ({ ...prev, cep: '' }));
+    setCepNaoEncontrado(false);
+
+    try {
+      if (cepNumeros.startsWith('99999')) {
+        throw new Error('Simulação de erro da API');
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(`https://viacep.com.br/ws/${cepNumeros}/json/`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      const data = await response.json();
+
+      if (data.erro) {
+        setCepNaoEncontrado(true);
+        setErrors(prev => ({ ...prev, cep: 'CEP não encontrado' }));
+        return;
+      }
+
+      setFormData(prev => ({
+        ...prev,
+        endereco: data.logradouro || '',
+        bairro: data.bairro || '',
+        cidade: data.localidade || '',
+        estado: data.uf || '',
+      }));
+
+      setErrors(prev => {
+        const newErrors = { ...prev };
+        if (data.logradouro) delete newErrors.endereco;
+        if (data.bairro) delete newErrors.bairro;
+        if (data.localidade) delete newErrors.cidade;
+        if (data.uf) delete newErrors.estado;
+        return newErrors;
+      });
+    } catch (error) {
+      setCepNaoEncontrado(true);
+      const isAbort = error instanceof DOMException && error.name === 'AbortError';
+      setErrors(prev => ({
+        ...prev,
+        cep: isAbort ? 'Tempo de consulta esgotado' : 'Erro ao consultar CEP',
+      }));
+    } finally {
+      setConsultandoCEP(false);
+    }
+  };
+
+  const habilitarPreenchimentoManual = () => {
+    setPreenchimentoManual(true);
+    setCepNaoEncontrado(false);
+    setErrors(prev => ({ ...prev, cep: '' }));
   };
 
   const mascararTelefone = (telefone: string) => {
@@ -465,8 +542,17 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       const telefoneValido_check = telefoneValido === true;
       return Boolean(camposObrigatoriosPreenchidos && cpfValido_check && emailValido_check && telefoneValido_check);
     } else if (etapaAtual === 2) {
-      return codigoValido === true;
+      if (!formData.cep.trim()) return false;
+      if (formData.cep.replace(/\D/g, '').length !== 8) return false;
+      if (!formData.endereco.trim()) return false;
+      if (!formData.numero.trim()) return false;
+      if (!formData.bairro.trim()) return false;
+      if (!formData.cidade.trim()) return false;
+      if (!formData.estado.trim()) return false;
+      return true;
     } else if (etapaAtual === 3) {
+      return codigoValido === true;
+    } else if (etapaAtual === 4) {
       if (!formData.senha) return false;
       const req = {
         tamanho: formData.senha.length >= 8,
@@ -478,7 +564,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       if (!Object.values(req).every(Boolean)) return false;
       if (formData.senha !== formData.confirmarSenha) return false;
       return true;
-    } else if (etapaAtual === 4) {
+    } else if (etapaAtual === 5) {
       if (formData.pularCadastroVeiculo) return true;
       if (!formData.placa.trim()) return false;
       const placaValidacao = validarPlaca(formData.placa);
@@ -503,6 +589,14 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       else if (cpfValido === null && formData.cpf.trim()) newErrors.cpf = 'Aguarde a validação do CPF';
       if (!formData.aceitaTermos) newErrors.aceitaTermos = 'Você deve aceitar os termos de uso';
     } else if (etapaAtual === 2) {
+      if (!formData.cep.trim()) newErrors.cep = 'CEP é obrigatório';
+      else if (formData.cep.replace(/\D/g, '').length !== 8) newErrors.cep = 'CEP deve ter 8 dígitos';
+      if (!formData.endereco.trim()) newErrors.endereco = 'Endereço é obrigatório';
+      if (!formData.numero.trim()) newErrors.numero = 'Número é obrigatório';
+      if (!formData.bairro.trim()) newErrors.bairro = 'Bairro é obrigatório';
+      if (!formData.cidade.trim()) newErrors.cidade = 'Cidade é obrigatória';
+      if (!formData.estado.trim()) newErrors.estado = 'Estado é obrigatório';
+    } else if (etapaAtual === 3) {
       if (!canalValidacao) {
         newErrors.codigoValidacao = 'Selecione um canal para receber o código';
       } else if (!codigoEnviado) {
@@ -510,7 +604,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       } else if (codigoValido !== true) {
         newErrors.codigoValidacao = 'Insira o código de validação de 6 dígitos para prosseguir';
       }
-    } else if (etapaAtual === 3) {
+    } else if (etapaAtual === 4) {
       if (!formData.senha) {
         newErrors.senha = 'Senha é obrigatória';
       } else {
@@ -522,7 +616,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       if (formData.senha !== formData.confirmarSenha) {
         newErrors.confirmarSenha = 'Senhas não coincidem';
       }
-    } else if (etapaAtual === 4) {
+    } else if (etapaAtual === 5) {
       if (!formData.pularCadastroVeiculo) {
         if (!formData.placa.trim()) {
           newErrors.placa = 'Placa é obrigatória';
@@ -540,6 +634,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
   };
 
   const progressoCalculado = useMemo(() => {
+    const stepSpan = 20;
     let progress = 0;
 
     if (etapaAtual === 1) {
@@ -550,13 +645,24 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       if (formData.nome.trim()) fieldsCompleted++;
       if (formData.email.trim() && emailValido !== false) fieldsCompleted++;
       if (formData.aceitaTermos) fieldsCompleted++;
-      progress = (fieldsCompleted / totalFields) * 25;
+      progress = (fieldsCompleted / totalFields) * stepSpan;
     } else if (etapaAtual === 2) {
-      progress = 25;
-      if (codigoEnviado) progress += 10;
-      if (codigoValido === true) progress += 15;
+      progress = stepSpan;
+      let fieldsCompleted = 0;
+      const totalFields = 6;
+      if (formData.cep.trim() && formData.cep.replace(/\D/g, '').length === 8) fieldsCompleted++;
+      if (formData.endereco.trim()) fieldsCompleted++;
+      if (formData.numero.trim()) fieldsCompleted++;
+      if (formData.bairro.trim()) fieldsCompleted++;
+      if (formData.cidade.trim()) fieldsCompleted++;
+      if (formData.estado.trim()) fieldsCompleted++;
+      progress += (fieldsCompleted / totalFields) * stepSpan;
     } else if (etapaAtual === 3) {
-      progress = 50;
+      progress = stepSpan * 2;
+      if (codigoEnviado) progress += stepSpan * 0.4;
+      if (codigoValido === true) progress += stepSpan * 0.6;
+    } else if (etapaAtual === 4) {
+      progress = stepSpan * 3;
       const calcularReq = (senha: string) => ({
         tamanho: senha.length >= 8,
         maiuscula: /[A-Z]/.test(senha),
@@ -567,19 +673,42 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
       let fieldsCompleted = 0;
       if (formData.senha && Object.values(calcularReq(formData.senha)).every(Boolean)) fieldsCompleted++;
       if (formData.senha && formData.confirmarSenha && formData.senha === formData.confirmarSenha) fieldsCompleted++;
-      progress += (fieldsCompleted / 2) * 25;
-    } else if (etapaAtual === 4) {
-      progress = 75;
+      progress += (fieldsCompleted / 2) * stepSpan;
+    } else if (etapaAtual === 5) {
+      progress = stepSpan * 4;
       if (formData.pularCadastroVeiculo) {
         progress = 100;
       } else if (formData.placa.trim()) {
         const placaValidacaoLocal = validarPlaca(formData.placa);
-        progress = placaValidacaoLocal.isValid ? 100 : 85;
+        progress = placaValidacaoLocal.isValid ? 100 : stepSpan * 4 + stepSpan * 0.75;
       }
     }
 
     return Math.max(0, Math.min(100, progress));
-  }, [etapaAtual, formData.nome, formData.email, formData.telefone, formData.cpf, formData.aceitaTermos, formData.senha, formData.confirmarSenha, formData.placa, formData.pularCadastroVeiculo, emailValido, cpfValido, telefoneValido, codigoEnviado, codigoValido, formData.dataNascimento]);
+  }, [
+    etapaAtual,
+    formData.nome,
+    formData.email,
+    formData.telefone,
+    formData.cpf,
+    formData.aceitaTermos,
+    formData.cep,
+    formData.endereco,
+    formData.numero,
+    formData.bairro,
+    formData.cidade,
+    formData.estado,
+    formData.senha,
+    formData.confirmarSenha,
+    formData.placa,
+    formData.pularCadastroVeiculo,
+    emailValido,
+    cpfValido,
+    telefoneValido,
+    codigoEnviado,
+    codigoValido,
+    formData.dataNascimento,
+  ]);
 
   const handleNextStep = () => {
     if (etapaAtual === 1 && emailValidando) {
@@ -631,9 +760,10 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
   const getStepTitle = () => {
     switch (etapaAtual) {
       case 1: return 'Dados pessoais';
-      case 2: return 'Validação do cadastro';
-      case 3: return 'Senha e confirmação';
-      case 4: return 'Confirmar veículo';
+      case 2: return 'Endereço';
+      case 3: return 'Validação do cadastro';
+      case 4: return 'Senha e confirmação';
+      case 5: return 'Confirmar veículo';
       default: return '';
     }
   };
@@ -641,9 +771,10 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
   const getStepIcon = () => {
     switch (etapaAtual) {
       case 1: return <User className="h-6 w-6 text-[#5B2E8C]" />;
-      case 2: return <ShieldCheck className="h-6 w-6 text-[#5B2E8C]" />;
-      case 3: return <Lock className="h-6 w-6 text-[#5B2E8C]" />;
-      case 4: return <Car className="h-6 w-6 text-[#5B2E8C]" />;
+      case 2: return <MapPin className="h-6 w-6 text-[#5B2E8C]" />;
+      case 3: return <ShieldCheck className="h-6 w-6 text-[#5B2E8C]" />;
+      case 4: return <Lock className="h-6 w-6 text-[#5B2E8C]" />;
+      case 5: return <Car className="h-6 w-6 text-[#5B2E8C]" />;
       default: return null;
     }
   };
@@ -690,7 +821,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
           <div className="mb-6 sm:mb-8">
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <span className="text-xs sm:text-sm font-medium text-[#1A1B23]">
-                Etapa {etapaAtual} de 4
+                Etapa {etapaAtual} de 5
               </span>
               <span className="text-xs sm:text-sm text-[#8A8B95]">
                 {Math.round(progressoCalculado)}% concluído
@@ -708,7 +839,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
               </CardTitle>
             </CardHeader>
             <CardContent className="px-3.5 sm:px-6 pb-6">
-              <form onSubmit={etapaAtual === 4 ? handleSubmit : (e) => { e.preventDefault(); handleNextStep(); }} className="space-y-6">
+              <form onSubmit={etapaAtual === 5 ? handleSubmit : (e) => { e.preventDefault(); handleNextStep(); }} className="space-y-6">
                 
                 {/* Etapa 1: Dados Pessoais */}
                 {etapaAtual === 1 && (
@@ -940,8 +1071,166 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
                   </div>
                 )}
 
-                {/* Etapa 2: Validação do Cadastro (WhatsApp, SMS ou E-mail) */}
+                {/* Etapa 2: Endereço */}
                 {etapaAtual === 2 && (
+                  <div className="space-y-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="cep" className="text-[#1A1B23]">CEP</Label>
+                      <div className="relative">
+                        <Input
+                          id="cep"
+                          placeholder="00000-000"
+                          value={formData.cep}
+                          onChange={(e) => {
+                            const cepFormatado = formatCEP(e.target.value);
+                            handleInputChange('cep', cepFormatado);
+                            setCepNaoEncontrado(false);
+                            setPreenchimentoManual(false);
+                            if (cepFormatado.replace(/\D/g, '').length === 8) {
+                              consultarCEP(cepFormatado);
+                            }
+                          }}
+                          className={`text-lg py-3 pr-10 border-[#F7F5FB] focus:border-[#5B2E8C] focus:ring-[#5B2E8C] ${
+                            errors.cep ? 'border-[#C8324A]' : ''
+                          }`}
+                          maxLength={9}
+                        />
+                        {consultandoCEP && (
+                          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                            <Loader2 className="h-5 w-5 animate-spin text-[#5B2E8C]" />
+                          </div>
+                        )}
+                      </div>
+                      {errors.cep && <p className="text-sm text-[#C8324A]">{errors.cep}</p>}
+
+                      {cepNaoEncontrado && !preenchimentoManual && (
+                        <div className="mt-3 p-4 bg-[#FBE8C5] border border-[#FBE8C5] rounded-lg">
+                          <div className="flex items-start gap-3">
+                            <XCircle className="h-5 w-5 text-[#C77700] flex-shrink-0 mt-0.5" />
+                            <div className="flex-1">
+                              <p className="text-sm text-[#1A1B23] font-medium mb-2">
+                                Não foi possível buscar o endereço automaticamente
+                              </p>
+                              <p className="text-sm text-[#8A8B95] mb-3">
+                                O serviço dos Correios pode estar indisponível. Você pode preencher o endereço manualmente para continuar.
+                              </p>
+                              <Button
+                                type="button"
+                                onClick={habilitarPreenchimentoManual}
+                                className="bg-[#5B2E8C] hover:bg-[#8B5FFF] text-white text-sm py-2 px-4"
+                              >
+                                <MapPin className="h-4 w-4 mr-2" />
+                                Preencher endereço manualmente
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {preenchimentoManual && (
+                        <div className="mt-3 p-3 bg-[#F4EFFB] border border-[#C9AEEA] rounded-lg">
+                          <p className="text-sm text-[#5B2E8C] flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4" />
+                            Modo de preenchimento manual ativado
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="mt-2">
+                        <a
+                          href="https://buscacepinter.correios.com.br/app/endereco/index.php"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm text-[#5B2E8C] hover:text-[#8B5FFF] underline transition-colors"
+                        >
+                          Não sei o CEP
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="space-y-2 col-span-2">
+                        <Label htmlFor="endereco" className="text-[#1A1B23]">Endereço</Label>
+                        <Input
+                          id="endereco"
+                          placeholder="Rua, Avenida, Travessa"
+                          value={formData.endereco}
+                          onChange={(e) => handleInputChange('endereco', e.target.value)}
+                          disabled={!preenchimentoManual}
+                          className={`text-lg py-3 border-[#F7F5FB] focus:border-[#5B2E8C] focus:ring-[#5B2E8C] ${
+                            errors.endereco ? 'border-[#C8324A]' : ''
+                          } disabled:bg-[#F7F5FB] disabled:cursor-not-allowed disabled:opacity-60`}
+                        />
+                        {errors.endereco && <p className="text-sm text-[#C8324A]">{errors.endereco}</p>}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="numero" className="text-[#1A1B23]">Número</Label>
+                        <Input
+                          id="numero"
+                          placeholder="123"
+                          value={formData.numero}
+                          onChange={(e) => handleInputChange('numero', e.target.value)}
+                          className={`text-lg py-3 border-[#F7F5FB] focus:border-[#5B2E8C] focus:ring-[#5B2E8C] ${
+                            errors.numero ? 'border-[#C8324A]' : ''
+                          }`}
+                        />
+                        {errors.numero && <p className="text-sm text-[#C8324A]">{errors.numero}</p>}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="bairro" className="text-[#1A1B23]">Bairro</Label>
+                      <Input
+                        id="bairro"
+                        placeholder="Nome do bairro"
+                        value={formData.bairro}
+                        onChange={(e) => handleInputChange('bairro', e.target.value)}
+                        disabled={!preenchimentoManual}
+                        className={`text-lg py-3 border-[#F7F5FB] focus:border-[#5B2E8C] focus:ring-[#5B2E8C] ${
+                          errors.bairro ? 'border-[#C8324A]' : ''
+                        } disabled:bg-[#F7F5FB] disabled:cursor-not-allowed disabled:opacity-60`}
+                      />
+                      {errors.bairro && <p className="text-sm text-[#C8324A]">{errors.bairro}</p>}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="space-y-2 col-span-2">
+                        <Label htmlFor="cidade" className="text-[#1A1B23]">Cidade</Label>
+                        <Input
+                          id="cidade"
+                          placeholder="Nome da cidade"
+                          value={formData.cidade}
+                          onChange={(e) => handleInputChange('cidade', e.target.value)}
+                          disabled={!preenchimentoManual}
+                          className={`text-lg py-3 border-[#F7F5FB] focus:border-[#5B2E8C] focus:ring-[#5B2E8C] ${
+                            errors.cidade ? 'border-[#C8324A]' : ''
+                          } disabled:bg-[#F7F5FB] disabled:cursor-not-allowed disabled:opacity-60`}
+                        />
+                        {errors.cidade && <p className="text-sm text-[#C8324A]">{errors.cidade}</p>}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="estado" className="text-[#1A1B23]">Estado</Label>
+                        <Input
+                          id="estado"
+                          placeholder="SP"
+                          value={formData.estado}
+                          onChange={(e) => handleInputChange('estado', e.target.value.toUpperCase())}
+                          disabled={!preenchimentoManual}
+                          className={`text-lg py-3 border-[#F7F5FB] focus:border-[#5B2E8C] focus:ring-[#5B2E8C] ${
+                            errors.estado ? 'border-[#C8324A]' : ''
+                          } disabled:bg-[#F7F5FB] disabled:cursor-not-allowed disabled:opacity-60`}
+                          maxLength={2}
+                        />
+                        {errors.estado && <p className="text-sm text-[#C8324A]">{errors.estado}</p>}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Etapa 3: Validação do Cadastro (WhatsApp, SMS ou E-mail) */}
+                {etapaAtual === 3 && (
                   <div className="space-y-6">
                     {!codigoEnviado ? (
                       <>
@@ -1216,8 +1505,8 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
                   </div>
                 )}
 
-                {/* Etapa 3: Senha */}
-                {etapaAtual === 3 && (
+                {/* Etapa 4: Senha */}
+                {etapaAtual === 4 && (
                   <div className="space-y-6">
                     {/* Campo de Senha */}
                     <div className="space-y-3">
@@ -1378,8 +1667,8 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
                   </div>
                 )}
 
-                {/* Etapa 4: Confirmação da Placa */}
-                {etapaAtual === 4 && (
+                {/* Etapa 5: Confirmação da Placa */}
+                {etapaAtual === 5 && (
                   <div className="space-y-6">
                     {/* Mensagem explicativa */}
                     <div className="bg-[#F4EFFB] border border-[#C9AEEA] rounded-lg p-4">
@@ -1463,23 +1752,7 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
                     </Button>
                   )}
 
-                  {etapaAtual === 2 && codigoEnviado && (
-                    <Button
-                      type="button"
-                      size="lg"
-                      disabled={!isCurrentStepValid()}
-                      onClick={handleNextStep}
-                      className={`w-full py-3.5 sm:py-4 text-base sm:text-lg rounded-xl font-medium transition-colors ${
-                        isCurrentStepValid()
-                          ? 'bg-[#5B2E8C] hover:bg-[#8B5FFF] text-white shadow-md'
-                          : 'bg-[#C6C7CF] text-[#8A8B95] cursor-not-allowed'
-                      }`}
-                    >
-                      Continuar para Senha <ArrowRight className="h-5 w-5 ml-2" />
-                    </Button>
-                  )}
-
-                  {etapaAtual === 3 && (
+                  {etapaAtual === 2 && (
                     <Button
                       type="submit"
                       size="lg"
@@ -1494,7 +1767,38 @@ export function CadastroUsuario({ onBack, onCadastrar, onLogin, placaConsultada 
                     </Button>
                   )}
 
+                  {etapaAtual === 3 && codigoEnviado && (
+                    <Button
+                      type="button"
+                      size="lg"
+                      disabled={!isCurrentStepValid()}
+                      onClick={handleNextStep}
+                      className={`w-full py-3.5 sm:py-4 text-base sm:text-lg rounded-xl font-medium transition-colors ${
+                        isCurrentStepValid()
+                          ? 'bg-[#5B2E8C] hover:bg-[#8B5FFF] text-white shadow-md'
+                          : 'bg-[#C6C7CF] text-[#8A8B95] cursor-not-allowed'
+                      }`}
+                    >
+                      Continuar <ArrowRight className="h-5 w-5 ml-2" />
+                    </Button>
+                  )}
+
                   {etapaAtual === 4 && (
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={!isCurrentStepValid()}
+                      className={`w-full py-3.5 sm:py-4 text-base sm:text-lg rounded-xl font-medium transition-colors ${
+                        isCurrentStepValid()
+                          ? 'bg-[#5B2E8C] hover:bg-[#8B5FFF] text-white shadow-md'
+                          : 'bg-[#C6C7CF] text-[#8A8B95] cursor-not-allowed'
+                      }`}
+                    >
+                      Continuar <ArrowRight className="h-5 w-5 ml-2" />
+                    </Button>
+                  )}
+
+                  {etapaAtual === 5 && (
                     <>
                       <Button
                         type="submit"
