@@ -79,6 +79,14 @@ export function EnderecoFormSection({
         {errors.cep && (
           <p className="text-sm text-[#C8324A]">{errors.cep}</p>
         )}
+        <a
+          href="https://buscacepinter.correios.com.br/app/endereco/index.php"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block text-sm font-medium text-[#5B2E8C] hover:underline"
+        >
+          Não sei o CEP
+        </a>
         {showManualCepHints && falhaConsultaCep && !modoManualEndereco && (
           <div className="rounded-lg border border-[#F5D56B] bg-[#FFFBEB] p-3 text-sm text-[#8A6D1F] flex gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
