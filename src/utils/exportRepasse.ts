@@ -671,13 +671,18 @@ export function exportarRepasse(p: ExportParams) {
 // Pedidos Pagos — tipos
 // ══════════════════════════════════════════════════════════════════════════════
 export interface PedidoPagoExport {
-  id:        string;
-  data:      string;
-  hora:      string;
-  passagens: number;
-  placas:    number;
-  metodo:    string;
-  valor:     number;
+  id:            string;
+  dataPagamento: string;
+  horaPagamento: string;
+  dataPassagem:  string;
+  passagens:     number;
+  placas:        number;
+  metodo:        string;
+  valor:         number;
+  /** @deprecated use dataPagamento */
+  data?:         string;
+  /** @deprecated use horaPagamento */
+  hora?:         string;
 }
 
 export interface ExportPedidosParams {
@@ -711,14 +716,17 @@ function gerarPdfPedidos(p: ExportPedidosParams) {
   let acumulado = 0;
   autoTable(doc, {
     startY: y,
-    head: [["#", "ID Pedido", "Data", "Hora", "Passagens", "Placas", "Método", "Valor", "Acumulado", "Status"]],
+    head: [["#", "ID Pedido", "Data pagamento", "Hora pag.", "Data passagem", "Passagens", "Placas", "Método", "Valor", "Acumulado", "Status"]],
     body: p.pedidos.map((ped, i) => {
       acumulado += ped.valor;
+      const dataPag = ped.dataPagamento ?? ped.data ?? "";
+      const horaPag = ped.horaPagamento ?? ped.hora ?? "";
       return [
         i + 1,
         ped.id,
-        ped.data,
-        ped.hora,
+        dataPag,
+        horaPag,
+        ped.dataPassagem,
         ped.passagens,
         ped.placas,
         ped.metodo,
@@ -783,14 +791,16 @@ function gerarExcelPedidos(p: ExportPedidosParams) {
   let acumulado = 0;
   const rows = p.pedidos.map((ped, i) => {
     acumulado += ped.valor;
-    return [i + 1, ped.id, ped.data, ped.hora, ped.passagens, ped.placas, ped.metodo, ped.valor, acumulado, "Pago"];
+    const dataPag = ped.dataPagamento ?? ped.data ?? "";
+    const horaPag = ped.horaPagamento ?? ped.hora ?? "";
+    return [i + 1, ped.id, dataPag, horaPag, ped.dataPassagem, ped.passagens, ped.placas, ped.metodo, ped.valor, acumulado, "Pago"];
   });
 
   const wsPed = XLSX.utils.aoa_to_sheet([
     [`Pedidos Pagos — ${p.mesLabel}`],
     [`Gerado em: ${hoje()} · ${p.pedidos.length} registros`],
     [],
-    ["#", "ID Pedido", "Data", "Hora", "Passagens", "Placas", "Método", "Valor (R$)", "Acumulado (R$)", "Status"],
+    ["#", "ID Pedido", "Data pagamento", "Hora pag.", "Data passagem", "Passagens", "Placas", "Método", "Valor (R$)", "Acumulado (R$)", "Status"],
     ...rows,
     [],
     ["", `${p.pedidos.length} pedidos`, "", "", "", "", "", p.total, p.total, ""],
@@ -815,6 +825,133 @@ function gerarExcelPedidos(p: ExportPedidosParams) {
 export function exportarPedidosPagos(params: ExportPedidosParams, formato: "pdf" | "excel") {
   if (formato === "pdf") gerarPdfPedidos(params);
   else                   gerarExcelPedidos(params);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Pagamentos Pendentes — tipos
+// ══════════════════════════════════════════════════════════════════════════════
+export interface PassagemPendenteExport {
+  id: string;
+  praca: string;
+  km: number;
+  tipoEstruturaLabel: string;
+  dataPassagem: string;
+  horaPassagem: string;
+  placa: string;
+  valor: number;
+  dataEntradaPortal?: string;
+}
+
+export interface ExportPagamentosPendentesParams {
+  mes: string;
+  mesLabel: string;
+  passagens: PassagemPendenteExport[];
+  total: number;
+}
+
+function gerarPdfPagamentosPendentes(p: ExportPagamentosPendentesParams) {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+
+  let y = pdfHeader(
+    doc,
+    `Pagamentos Pendentes — ${p.mesLabel}`,
+    "Passagens aguardando quitação no portal · Pedágio Simples",
+  );
+
+  y = pdfInfoBox(doc, [
+    { label: "Mês de referência", value: p.mesLabel },
+    { label: "Total de registros", value: String(p.passagens.length) },
+    { label: "Valor total em aberto", value: formatBRL(p.total) },
+    { label: "Status", value: "Pagamento Pendente" },
+  ], y);
+
+  y = pdfSectionTitle(doc, `Lista — ${p.passagens.length} registros`, y);
+
+  autoTable(doc, {
+    startY: y,
+    head: [["#", "Praça", "KM", "Tipo", "Data passagem", "Horário", "Placa", "Valor", "Entrada portal", "Status"]],
+    body: p.passagens.map((row, i) => [
+      i + 1,
+      row.praca,
+      row.km,
+      row.tipoEstruturaLabel,
+      row.dataPassagem,
+      row.horaPassagem,
+      row.placa,
+      formatBRL(row.valor),
+      row.dataEntradaPortal ?? "—",
+      "Pendente",
+    ]),
+    foot: [["", `${p.passagens.length} registros`, "", "", "", "", "", formatBRL(p.total), "", ""]],
+    margin: { left: 14, right: 14 },
+    styles: { fontSize: 7, cellPadding: 2.5, textColor: PRETO },
+    headStyles: { fillColor: AZUL, textColor: BRANCO, fontStyle: "bold", fontSize: 7 },
+    footStyles: { fillColor: AZUL_CLARO, textColor: AZUL, fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [248, 249, 250] },
+  });
+
+  pdfFooter(doc);
+  doc.save(`pagamentos-pendentes-${p.mes.replace("/", "-")}-${new Date().toISOString().slice(0, 10)}.pdf`);
+}
+
+function gerarExcelPagamentosPendentes(p: ExportPagamentosPendentesParams) {
+  const wb = XLSX.utils.book_new();
+
+  const wsResumo = XLSX.utils.aoa_to_sheet([
+    [`Pedágio Simples — Pagamentos Pendentes — ${p.mesLabel}`],
+    [`Gerado em: ${hoje()}`],
+    [],
+    ["RESUMO"],
+    ["Mês de referência", p.mesLabel],
+    ["Total de registros", p.passagens.length],
+    ["Valor total (R$)", p.total],
+    ["Status geral", "Pagamento Pendente"],
+  ]);
+  wsResumo["!cols"] = [{ wch: 28 }, { wch: 22 }];
+  XLSX.utils.book_append_sheet(wb, wsResumo, "Resumo");
+
+  const wsLista = XLSX.utils.aoa_to_sheet([
+    [`Pagamentos Pendentes — ${p.mesLabel}`],
+    [`Gerado em: ${hoje()} · ${p.passagens.length} registros`],
+    [],
+    ["#", "Praça", "KM", "Tipo estrutura", "Data passagem", "Horário", "Placa", "Valor (R$)", "Entrada portal", "Status"],
+    ...p.passagens.map((row, i) => [
+      i + 1,
+      row.praca,
+      row.km,
+      row.tipoEstruturaLabel,
+      row.dataPassagem,
+      row.horaPassagem,
+      row.placa,
+      row.valor,
+      row.dataEntradaPortal ?? "",
+      "Pendente",
+    ]),
+  ]);
+  wsLista["!cols"] = [
+    { wch: 5 }, { wch: 16 }, { wch: 8 }, { wch: 18 }, { wch: 14 },
+    { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsLista, `Pendentes ${p.mes.replace("/", "-")}`);
+
+  downloadXlsx(wb, `pagamentos-pendentes-${p.mes.replace("/", "-")}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+export function exportarPagamentosPendentes(params: ExportPagamentosPendentesParams, formato: "pdf" | "excel") {
+  const passagens = params.passagens.map((row) => ({
+    id: row.id,
+    praca: row.praca,
+    km: row.km,
+    tipoEstruturaLabel: row.tipoEstruturaLabel,
+    dataPassagem: row.dataPassagem,
+    horaPassagem: row.horaPassagem,
+    placa: row.placa,
+    valor: row.valor,
+    dataEntradaPortal: row.dataEntradaPortal,
+  }));
+  const payload = { ...params, passagens };
+  if (formato === "pdf") gerarPdfPagamentosPendentes(payload);
+  else gerarExcelPagamentosPendentes(payload);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════

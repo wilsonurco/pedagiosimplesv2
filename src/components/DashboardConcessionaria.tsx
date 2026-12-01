@@ -19,6 +19,7 @@ import {
   MapPin,
   Hash,
   Users,
+  Clock,
 } from "lucide-react";
 import {
   BarChart,
@@ -38,82 +39,27 @@ import { FooterLogado } from "./FooterLogado";
 import { HeaderConcessionaria } from "./HeaderConcessionaria";
 import { MeuPerfilModal } from "./MeuPerfilModal";
 import { GestaoUsuarios } from "./GestaoUsuarios";
+import { PagamentosPendentesConcessionaria } from "./PagamentosPendentesConcessionaria";
 import { Usuario } from "../types/usuario";
+import {
+  PEDIDOS_PAGOS_BACKOFFICE,
+  gerarDadosComprovanteFromPedido,
+  passagensPorPedidoId,
+  protocoloPedido,
+} from "../data/concessionariaMock";
+import { MESES_LABEL, type PedidoPagoBackoffice } from "../types/concessionariaBackoffice";
+import { filtrarPedidosPagos, limitesMesIso } from "../utils/concessionariaFiltros";
 
 interface DashboardConcessionariaProps {
   dadosGestor?: any;
   onLogout: () => void;
 }
 
-// ── Pedidos Pagos ─────────────────────────────────────────────────────────────
-type Metodo = "PIX" | "Cartão" | "Boleto";
-
-interface PedidoPago {
-  id: string;
-  passagens: number;
-  data: string;
-  hora: string;
-  placas: number;
-  metodo: Metodo;
-  valor: number;
-}
-
-// Primeiros 10 pedidos com quantidade variada de placas (1–4)
-const _primeirosDez: PedidoPago[] = [
-  { id: "00001", passagens: 3, data: "21/03/2026", hora: "06:53:00", placas: 3, metodo: "PIX", valor: 16.20 },
-  { id: "00002", passagens: 2, data: "01/03/2026", hora: "00:10:00", placas: 2, metodo: "PIX", valor: 10.80 },
-  { id: "00003", passagens: 4, data: "30/03/2026", hora: "23:57:00", placas: 4, metodo: "PIX", valor: 21.60 },
-  { id: "00004", passagens: 1, data: "30/03/2026", hora: "22:56:00", placas: 1, metodo: "PIX", valor:  5.40 },
-  { id: "00005", passagens: 3, data: "30/03/2026", hora: "22:38:00", placas: 3, metodo: "PIX", valor: 16.20 },
-  { id: "00006", passagens: 2, data: "30/03/2026", hora: "23:58:00", placas: 2, metodo: "PIX", valor: 10.80 },
-  { id: "00007", passagens: 4, data: "30/03/2026", hora: "22:36:00", placas: 4, metodo: "PIX", valor: 21.60 },
-  { id: "00008", passagens: 1, data: "30/03/2026", hora: "22:45:00", placas: 1, metodo: "PIX", valor:  5.40 },
-  { id: "00009", passagens: 3, data: "30/03/2026", hora: "21:39:00", placas: 3, metodo: "PIX", valor: 16.20 },
-  { id: "00010", passagens: 2, data: "30/03/2026", hora: "21:21:00", placas: 2, metodo: "PIX", valor: 10.80 },
-];
-
-const _datas = [
-  "30/03/2026","29/03/2026","28/03/2026","27/03/2026","26/03/2026",
-  "25/03/2026","24/03/2026","21/03/2026","20/03/2026","19/03/2026",
-  "18/03/2026","17/03/2026","14/03/2026","13/03/2026","10/03/2026",
-  "07/03/2026","04/03/2026","03/03/2026","01/03/2026",
-];
-// Cicla entre 1–4 placas por pedido
-const _placasOpts = [1, 2, 3, 4, 1, 2, 3, 4, 2, 1, 3, 2, 4, 1, 2, 3];
-
-const _restante: PedidoPago[] = Array.from({ length: 443 }, (_, i) => {
-  const idx    = i + 10;
-  const placas = _placasOpts[idx % _placasOpts.length];
-  const valor  = +(placas * 5.40).toFixed(2);
-  const hh     = String((idx * 3 + 8) % 24).padStart(2, "0");
-  const mm     = String((idx * 17 + 5) % 60).padStart(2, "0");
-  return {
-    id: `${String(idx + 1).padStart(5, "0")}`,
-    passagens: placas,
-    data:  _datas[idx % _datas.length],
-    hora:  `${hh}:${mm}`,
-    placas,
-    metodo: "PIX" as Metodo,
-    valor,
-  };
-});
-
-const PEDIDOS_MARCO: PedidoPago[] = [..._primeirosDez, ..._restante];
 const ITEMS_PER_PAGE_PEDIDOS = 10;
 
-const MESES_LABEL: Record<string, string> = {
-  "10/2025": "Outubro de 2025",
-  "11/2025": "Novembro de 2025",
-  "12/2025": "Dezembro de 2025",
-  "01/2026": "Janeiro de 2026",
-  "02/2026": "Fevereiro de 2026",
-  "03/2026": "Março de 2026",
-  "04/2026": "Abril de 2026",
-  "05/2026": "Maio de 2026",
-  "06/2026": "Junho de 2026",
-};
+const PASSAGENS_POR_PEDIDO = passagensPorPedidoId();
 
-type Tab = "repasse" | "pedidos-pagos" | "gestao-usuarios";
+type Tab = "repasse" | "pedidos-pagos" | "pagamentos-pendentes" | "gestao-usuarios";
 type DetalheView = "tabela" | "grafico";
 type GraficoTipo = "colunas" | "linhas";
 
@@ -206,63 +152,6 @@ function CustomTooltip({ active, payload, label }: any) {
   );
 }
 
-// ── Dados dinâmicos do comprovante ───────────────────────────────────────────
-const _RODOVIAS = ["Rod. Presidente Dutra", "Rod. Anhanguera", "Rod. Bandeirantes"];
-const _PRACAS   = ["Praça 1", "Praça 2", "Praça 3"];
-const _KMS      = [45, 61, 78];
-const _LETRAS   = ["ABC", "DEF", "GHI", "JKL", "MNO", "PQR", "STU", "VWX"];
-
-interface PassagemDetalhe {
-  idPassagem: string;
-  placa: string;
-  rodovia: string;
-  praca: string;
-  km: number;
-  data: string;
-  hora: string;
-  valor: number;
-}
-
-function gerarDadosComprovante(pedido: PedidoPago): {
-  protocolo: string;
-  passagens: PassagemDetalhe[];
-} {
-  const idNum = parseInt(pedido.id, 10);
-  const protocolo = `FP${pedido.data.split("/").reverse().join("").slice(2)}${String(idNum).padStart(4, "0")}`;
-
-  // Converte hora base em minutos totais para poder somar por passagem
-  const [hBase, mBase] = pedido.hora.split(":").map(Number);
-  const minBase = hBase * 60 + mBase;
-
-  const passagens: PassagemDetalhe[] = [];
-  for (let i = 0; i < pedido.placas; i++) {
-    const seed    = idNum * 100 + i;
-    const idx     = seed % 3;
-    const letra1  = _LETRAS[seed % _LETRAS.length];
-    const letra2  = _LETRAS[(seed + 2) % _LETRAS.length];
-    const placa   = `${letra1}${letra2[0]}-${String(1000 + (seed * 37) % 9000)}`;
-    const idPass  = `PASS-${String(seed * 3 + 10001).padStart(6, "0")}`;
-    // Cada passagem ocorre alguns segundos depois da anterior
-    const secBase  = minBase * 60 + ((seed * 7) % 60);
-    const secTotal = (secBase + i * 43) % (24 * 3600);
-    const hh = String(Math.floor(secTotal / 3600)).padStart(2, "0");
-    const mm = String(Math.floor((secTotal % 3600) / 60)).padStart(2, "0");
-    const ss = String(secTotal % 60).padStart(2, "0");
-    passagens.push({
-      idPassagem: idPass,
-      placa,
-      rodovia: _RODOVIAS[idx],
-      praca:   _PRACAS[idx],
-      km:      _KMS[idx],
-      data:    pedido.data,
-      hora:    `${hh}:${mm}:${ss}`,
-      valor:   +( pedido.valor / pedido.placas).toFixed(2),
-    });
-  }
-
-  return { protocolo, passagens };
-}
-
 export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConcessionariaProps) {
   const [tabAtiva, setTabAtiva] = useState<Tab>("repasse");
   const [gestorAtual, setGestorAtual] = useState({
@@ -279,7 +168,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
   const [detalheView, setDetalheView] = useState<DetalheView>("tabela");
   const [graficoTipo, setGraficoTipo] = useState<GraficoTipo>("colunas");
   const [paginaAtual, setPaginaAtual] = useState(1);
-  const [modalPedido, setModalPedido] = useState<PedidoPago | null>(null);
+  const [modalPedido, setModalPedido] = useState<PedidoPagoBackoffice | null>(null);
   const [mostrarAlertaSemTitulo, setMostrarAlertaSemTitulo] = useState(false);
 
   // Modal exportar repasse
@@ -294,51 +183,47 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
   // Filtros — Pedidos pagos
   const [filtroMes, setFiltroMes] = useState("03/2026");
   const [filtroData, setFiltroData] = useState("");
+  const [filtroDataPassagem, setFiltroDataPassagem] = useState("");
   const [filtroPlaca, setFiltroPlaca] = useState("");
-  const [filtroMetodo, setFiltroMetodo] = useState("todos");
+  const [filtroMetodo, setFiltroMetodo] = useState<"todos" | "pix" | "cartao" | "boleto">("todos");
   const [paginaPedidos, setPaginaPedidos] = useState(1);
 
-  // min/max do date picker com base no mês selecionado
-  const { minDate, maxDate } = useMemo(() => {
-    const [mesNum, anoNum] = filtroMes.split("/");
-    const min = `${anoNum}-${mesNum}-01`;
-    const lastDay = new Date(+anoNum, +mesNum, 0).getDate();
-    const max = `${anoNum}-${mesNum}-${String(lastDay).padStart(2, "0")}`;
-    return { minDate: min, maxDate: max };
-  }, [filtroMes]);
+  const { minDate, maxDate } = useMemo(
+    () => limitesMesIso(filtroMes) ?? { minDate: "", maxDate: "" },
+    [filtroMes],
+  );
 
-  // Pré-computa as placas reais de cada pedido (calculadas uma única vez)
-  const placasPorPedido = useMemo(() => {
-    const map = new Map<string, string[]>();
-    PEDIDOS_MARCO.forEach((p) => {
-      const { passagens } = gerarDadosComprovante(p);
-      map.set(p.id, passagens.map((ps) => ps.placa));
-    });
-    return map;
-  }, []);
+  const pedidosFiltrados = useMemo(
+    () =>
+      filtrarPedidosPagos(PEDIDOS_PAGOS_BACKOFFICE, PASSAGENS_POR_PEDIDO, {
+        mes: filtroMes,
+        dataPagamentoIso: filtroData,
+        dataPassagemIso: filtroDataPassagem,
+        placa: filtroPlaca,
+        metodo: filtroMetodo,
+      }),
+    [filtroMes, filtroData, filtroDataPassagem, filtroPlaca, filtroMetodo],
+  );
 
-  // Protocolo de exibição (ID legível do pedido)
-  function protocolo(pedido: PedidoPago) {
-    const idNum = parseInt(pedido.id, 10);
-    return `FP${pedido.data.split("/").reverse().join("").slice(2)}${String(idNum).padStart(4, "0")}`;
+  function dataPassagemResumo(pedidoId: string): string {
+    const passagens = PASSAGENS_POR_PEDIDO.get(pedidoId) ?? [];
+    if (!passagens.length) return "—";
+    const datas = [...new Set(passagens.map((p) => p.dataPassagem))].sort();
+    return datas.length === 1 ? datas[0] : `${datas[0]} – ${datas[datas.length - 1]}`;
   }
 
-  const pedidosFiltrados = useMemo(() => {
-    if (filtroMes !== "03/2026") return [];
-    // filtroData está em YYYY-MM-DD; dados estão em DD/MM/YYYY
-    const filtroDataBR = filtroData ? filtroData.split("-").reverse().join("/") : "";
-    return PEDIDOS_MARCO.filter((p) => {
-      const matchData   = !filtroData || p.data === filtroDataBR;
-      const placasDoP   = placasPorPedido.get(p.id) ?? [];
-      const matchPlaca  = filtroPlaca === "" ||
-        placasDoP.some((pl) => pl.replace("-", "").includes(filtroPlaca.replace("-", "")));
-      const matchMetodo = filtroMetodo === "todos" ||
-        (filtroMetodo === "pix" && p.metodo === "PIX") ||
-        (filtroMetodo === "cartao" && p.metodo === "Cartão") ||
-        (filtroMetodo === "boleto" && p.metodo === "Boleto");
-      return matchData && matchPlaca && matchMetodo;
-    });
-  }, [filtroMes, filtroData, filtroPlaca, filtroMetodo, placasPorPedido]);
+  function mapPedidoParaExport(p: PedidoPagoBackoffice) {
+    return {
+      id: p.id,
+      dataPagamento: p.dataPagamento,
+      horaPagamento: p.horaPagamento,
+      dataPassagem: dataPassagemResumo(p.id),
+      passagens: p.passagens,
+      placas: p.placas,
+      metodo: p.metodo,
+      valor: p.valor,
+    };
+  }
 
   const totalPaginasPedidos = Math.ceil(pedidosFiltrados.length / ITEMS_PER_PAGE_PEDIDOS);
   const itensPedidosPagina = pedidosFiltrados.slice(
@@ -350,6 +235,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
   const handleFiltroMes = useCallback((mes: string) => {
     setFiltroMes(mes);
     setFiltroData("");
+    setFiltroDataPassagem("");
     setPaginaPedidos(1);
   }, []);
 
@@ -416,6 +302,15 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
           >
             <FileText className="h-4 w-4" />
             Pedidos pagos
+          </button>
+          <button
+            onClick={() => { setTabAtiva("pagamentos-pendentes"); setPeriodoSelecionado(null); }}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              tabAtiva === "pagamentos-pendentes" ? "bg-[#5B2E8C] text-white" : "text-[#8A8B95] hover:text-[#5B2E8C]"
+            }`}
+          >
+            <Clock className="h-4 w-4" />
+            Pagamentos pendentes
           </button>
           <button
             onClick={() => { setTabAtiva("gestao-usuarios"); setPeriodoSelecionado(null); }}
@@ -761,6 +656,8 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
           </div>
         )}
 
+        {tabAtiva === "pagamentos-pendentes" && <PagamentosPendentesConcessionaria />}
+
         {/* ── PEDIDOS PAGOS ── */}
         {tabAtiva === "pedidos-pagos" && (
           <div className="space-y-4">
@@ -803,15 +700,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                                 {
                                   mes:      filtroMes,
                                   mesLabel: MESES_LABEL[filtroMes] ?? filtroMes,
-                                  pedidos:  pedidosFiltrados.map((p) => ({
-                                    id:        p.id,
-                                    data:      p.data,
-                                    hora:      p.hora,
-                                    passagens: p.passagens,
-                                    placas:    p.placas,
-                                    metodo:    p.metodo,
-                                    valor:     p.valor,
-                                  })),
+                                  pedidos:  pedidosFiltrados.map(mapPedidoParaExport),
                                   total: pedidosFiltrados.reduce((a, p) => a + p.valor, 0),
                                 },
                                 fmt,
@@ -848,7 +737,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                   <Search className="h-4 w-4" />
                 </button>
               </div>
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div>
                   <label htmlFor="filtro-mes" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Mês</label>
                   <div className="relative">
@@ -866,7 +755,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="filtro-dia" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Dia</label>
+                  <label htmlFor="filtro-dia" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Dia (pagamento)</label>
                   <div className="relative flex items-center">
                     <input
                       id="filtro-dia"
@@ -874,9 +763,8 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                       value={filtroData}
                       min={minDate}
                       max={maxDate}
-                      disabled={filtroMes !== "03/2026"}
                       onChange={(e) => { setFiltroData(e.target.value); setPaginaPedidos(1); }}
-                      className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] disabled:bg-[#F7F5FB] disabled:text-[#C6C7CF] disabled:cursor-not-allowed"
+                      className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
                     />
                     {filtroData && (
                       <button
@@ -890,8 +778,31 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#8A8B95] mb-1.5">Passagens</label>
+                  <label htmlFor="filtro-data-passagem" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Data de passagem</label>
+                  <div className="relative flex items-center">
+                    <input
+                      id="filtro-data-passagem"
+                      type="date"
+                      value={filtroDataPassagem}
+                      onChange={(e) => { setFiltroDataPassagem(e.target.value); setPaginaPedidos(1); }}
+                      className="w-full border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C]"
+                    />
+                    {filtroDataPassagem && (
+                      <button
+                        type="button"
+                        onClick={() => { setFiltroDataPassagem(""); setPaginaPedidos(1); }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8B95] hover:text-[#5B2E8C]"
+                        title="Limpar"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="filtro-placa" className="block text-xs font-medium text-[#8A8B95] mb-1.5">Placa</label>
                   <input
+                    id="filtro-placa"
                     type="text"
                     placeholder="Buscar por placa"
                     value={filtroPlaca}
@@ -906,7 +817,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                     <select
                       id="filtro-metodo"
                       value={filtroMetodo}
-                      onChange={(e) => { setFiltroMetodo(e.target.value); setPaginaPedidos(1); }}
+                      onChange={(e) => { setFiltroMetodo(e.target.value as typeof filtroMetodo); setPaginaPedidos(1); }}
                       className="w-full appearance-none border border-[#DCDDE3] rounded-lg px-3 py-2 text-sm text-[#1A1B23] bg-white focus:outline-none focus:border-[#5B2E8C] pr-8"
                     >
                       <option value="todos">Todas as formas</option>
@@ -971,10 +882,20 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                         </p>
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           <span className="text-xs text-[#8A8B95]">
-                            {pedido.data} às {pedido.hora}
+                            Pago {pedido.dataPagamento} às {pedido.horaPagamento.slice(0, 5)}
                           </span>
                           <span className="text-xs text-[#8A8B95]">·</span>
-                          {(placasPorPedido.get(pedido.id) ?? []).map((pl) => (
+                          <span className="text-xs text-[#8A8B95]">
+                            Passagem {dataPassagemResumo(pedido.id)}
+                          </span>
+                          <span className="text-xs text-[#8A8B95]">·</span>
+                          {(PASSAGENS_POR_PEDIDO.get(pedido.id) ?? []).map((ps) => ps.placa).length
+                            ? (PASSAGENS_POR_PEDIDO.get(pedido.id) ?? []).map((ps) => (
+                            <span key={ps.placa} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#F7F5FB] text-[#5B2E8C]">
+                              {ps.placa}
+                            </span>
+                          ))
+                            : pedido.placaLista.map((pl) => (
                             <span key={pl} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#F7F5FB] text-[#5B2E8C]">
                               {pl}
                             </span>
@@ -992,7 +913,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                             {formatBRL(pedido.valor)}
                           </span>
                           <span className="text-[10px] text-[#8A8B95]">
-                            #{protocolo(pedido)}
+                            #{protocoloPedido(pedido)}
                           </span>
                         </div>
                         <button
@@ -1149,12 +1070,12 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                   setModalExportar(false); // fecha sempre, independente do resultado
 
                   try {
-                    const pedidosExport = PEDIDOS_MARCO.map((ped) => {
-                      const { passagens: placasDetalhe } = gerarDadosComprovante(ped);
+                    const pedidosExport = PEDIDOS_PAGOS_BACKOFFICE.map((ped) => {
+                      const { passagens: placasDetalhe } = gerarDadosComprovanteFromPedido(ped);
                       return {
                         id:         ped.id,
-                        data:       ped.data,
-                        hora:       ped.hora,
+                        data:       ped.dataPagamento,
+                        hora:       ped.horaPagamento,
                         passagens:  ped.passagens,
                         metodo:     ped.metodo,
                         valorTotal: ped.valor,
@@ -1191,7 +1112,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
 
       {/* ── MODAL COMPROVANTE ── */}
       {modalPedido && (() => {
-        const { protocolo, passagens } = gerarDadosComprovante(modalPedido);
+        const { protocolo, passagens } = gerarDadosComprovanteFromPedido(modalPedido);
         return (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
@@ -1243,7 +1164,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                     </div>
                     <div>
                       <p className="text-xs text-[#8A8B95] mb-0.5">Data e Hora</p>
-                      <p className="text-xs font-semibold text-[#1A1B23]">{modalPedido.data} às {modalPedido.hora}</p>
+                      <p className="text-xs font-semibold text-[#1A1B23]">{modalPedido.dataPagamento} às {modalPedido.horaPagamento}</p>
                     </div>
                     <div className="col-span-2">
                       <p className="text-xs text-[#8A8B95] mb-1">Placas dos Veículos</p>
@@ -1357,14 +1278,14 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
               {/* Botões — fixos no rodapé */}
               <div className="px-6 pb-5 pt-4 flex items-center gap-2 flex-shrink-0">
                 <button
-                  onClick={() => exportarComprovante({ protocolo, data: modalPedido.data, hora: modalPedido.hora, metodo: modalPedido.metodo, status: "Aprovado",valorTotal: modalPedido.valor, passagens }, "pdf")}
+                  onClick={() => exportarComprovante({ protocolo, data: modalPedido.dataPagamento, hora: modalPedido.horaPagamento, metodo: modalPedido.metodo, status: "Aprovado",valorTotal: modalPedido.valor, passagens }, "pdf")}
                   className="flex-1 flex items-center justify-center gap-1.5 bg-[#5B2E8C] hover:bg-[#8B5FFF] text-white text-xs font-semibold py-2.5 rounded-[8px] transition-colors"
                 >
                   <Download className="h-3.5 w-3.5" />
                   PDF
                 </button>
                 <button
-                  onClick={() => exportarComprovante({ protocolo, data: modalPedido.data, hora: modalPedido.hora, metodo: modalPedido.metodo, status: "Aprovado",valorTotal: modalPedido.valor, passagens }, "excel")}
+                  onClick={() => exportarComprovante({ protocolo, data: modalPedido.dataPagamento, hora: modalPedido.horaPagamento, metodo: modalPedido.metodo, status: "Aprovado",valorTotal: modalPedido.valor, passagens }, "excel")}
                   className="flex-1 flex items-center justify-center gap-1.5 bg-[#0E8B5A] hover:bg-[#0A6B45] text-white text-xs font-semibold py-2.5 rounded-[8px] transition-colors"
                 >
                   <Download className="h-3.5 w-3.5" />
