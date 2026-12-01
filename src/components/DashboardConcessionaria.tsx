@@ -40,6 +40,7 @@ import { HeaderConcessionaria } from "./HeaderConcessionaria";
 import { MeuPerfilModal } from "./MeuPerfilModal";
 import { GestaoUsuarios } from "./GestaoUsuarios";
 import { PagamentosPendentesConcessionaria } from "./PagamentosPendentesConcessionaria";
+import { ResumoTotalConsulta } from "./ResumoTotalConsulta";
 import { Usuario } from "../types/usuario";
 import {
   PEDIDOS_PAGOS_BACKOFFICE,
@@ -231,6 +232,7 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
     paginaPedidos * ITEMS_PER_PAGE_PEDIDOS
   );
   const totalValorFiltrado = pedidosFiltrados.reduce((acc, p) => acc + p.valor, 0);
+  const totalPassagensFiltradas = pedidosFiltrados.reduce((acc, p) => acc + p.passagens, 0);
 
   const handleFiltroMes = useCallback((mes: string) => {
     setFiltroMes(mes);
@@ -829,6 +831,18 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
               </div>
             </div>
 
+            <ResumoTotalConsulta
+              rotulo="Total pago no período"
+              valor={totalValorFiltrado}
+              contagem={pedidosFiltrados.length}
+              contagemUnidade="pedidos"
+              detalheOpcional={
+                totalPassagensFiltradas > 0
+                  ? `${totalPassagensFiltradas} passagens quitadas · ${MESES_LABEL[filtroMes] ?? filtroMes}`
+                  : `Com base em ${MESES_LABEL[filtroMes] ?? filtroMes} e nos filtros aplicados`
+              }
+            />
+
             {/* Resultados */}
             {pedidosFiltrados.length === 0 ? (
               <div className="bg-white rounded-xl border border-[#DCDDE3] px-6 py-16 text-center">
@@ -852,14 +866,6 @@ export function DashboardConcessionaria({ dadosGestor, onLogout }: DashboardConc
                     </div>
                     <span className="ml-2 bg-[#D4F0E2] text-[#0A6B45] text-xs font-semibold px-3 py-1 rounded-full">
                       {pedidosFiltrados.length} pedidos
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 bg-[#F7F5FB] rounded-xl px-4 py-2.5">
-                    <div className="w-7 h-7 bg-[#5B2E8C] rounded-lg flex items-center justify-center flex-shrink-0">
-                      <DollarSign className="h-3.5 w-3.5 text-white" />
-                    </div>
-                    <span className="text-base font-bold text-[#5B2E8C]">
-                      {formatBRL(totalValorFiltrado)}
                     </span>
                   </div>
                 </div>

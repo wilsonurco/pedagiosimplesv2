@@ -17,6 +17,7 @@ import {
   limitesMesIso,
 } from "../utils/concessionariaFiltros";
 import { exportarPagamentosPendentes } from "../utils/exportRepasse";
+import { ResumoTotalConsulta } from "./ResumoTotalConsulta";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -231,6 +232,18 @@ export function PagamentosPendentesConcessionaria() {
         </div>
       </div>
 
+      <ResumoTotalConsulta
+        rotulo="Total pendente no período"
+        valor={totalValor}
+        contagem={passagensFiltradas.length}
+        contagemUnidade="passagens"
+        detalheOpcional={
+          MESES_LABEL[filtroMes]
+            ? `Com base em ${MESES_LABEL[filtroMes]} e nos filtros aplicados`
+            : undefined
+        }
+      />
+
       {passagensFiltradas.length === 0 ? (
         <div className="bg-white rounded-xl border border-[#DCDDE3] px-6 py-16 text-center">
           <p className="text-sm font-semibold text-[#1A1B23] mb-1">Nenhum pagamento pendente encontrado</p>
@@ -241,7 +254,7 @@ export function PagamentosPendentesConcessionaria() {
       ) : (
         <div className="bg-white rounded-xl border border-[#DCDDE3] overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-[#F7F5FB]">
-            <motionSummary count={passagensFiltradas.length} totalValor={totalValor} />
+            <motionSummary count={passagensFiltradas.length} />
           </div>
           <div className="hidden md:grid grid-cols-7 gap-2 px-6 py-3 bg-[#F7F5FB] border-b border-[#F7F5FB] text-xs font-semibold text-[#8A8B95] uppercase tracking-wide">
             <span>Praça</span>
@@ -297,22 +310,19 @@ export function PagamentosPendentesConcessionaria() {
   );
 }
 
-function motionSummary({ count, totalValor }: { count: number; totalValor: number }) {
+function motionSummary({ count }: { count: number }) {
   return (
-    <>
-      <div className="flex items-center gap-3">
-        <div className="w-9 h-9 bg-[#F7F5FB] rounded-lg flex items-center justify-center flex-shrink-0">
-          <Hash className="h-4 w-4 text-[#5B2E8C]" />
-        </div>
-        <div>
-          <p className="text-sm font-bold text-[#5B2E8C]">Lista de pendências</p>
-          <p className="text-xs text-[#8A8B95]">Somente status Pagamento Pendente</p>
-        </div>
-        <span className="ml-2 bg-[#FFF4E5] text-[#B7791F] text-xs font-semibold px-3 py-1 rounded-full">
-          {count} registros
-        </span>
+    <div className="flex items-center gap-3">
+      <div className="w-9 h-9 bg-[#F7F5FB] rounded-lg flex items-center justify-center flex-shrink-0">
+        <Hash className="h-4 w-4 text-[#5B2E8C]" />
       </div>
-      <span className="text-base font-bold text-[#5B2E8C]">{formatBRL(totalValor)}</span>
-    </>
+      <div>
+        <p className="text-sm font-bold text-[#5B2E8C]">Lista de pendências</p>
+        <p className="text-xs text-[#8A8B95]">Somente status Pagamento Pendente</p>
+      </div>
+      <span className="ml-2 bg-[#FFF4E5] text-[#B7791F] text-xs font-semibold px-3 py-1 rounded-full">
+        {count} registros
+      </span>
+    </div>
   );
 }
