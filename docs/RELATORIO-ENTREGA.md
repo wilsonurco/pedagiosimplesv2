@@ -142,6 +142,37 @@ Ciclo de polish pós-entrega da Fase 1. Foco em consistência visual, mobile-fir
 
 ---
 
+## Atualização — Onboarding com endereço
+
+**Data:** 2026-12-01
+**Branch:** `main`
+**Commit:** `0d393a2` — `feat(cadastro): restaura etapa de endereço no onboarding`
+**Build:** OK (`npm run build`)
+
+### Contexto
+
+Em maio de 2026 a etapa de endereço havia sido removida do fluxo de cadastro (`2288e49`). Foi **restaurada** para manter paridade com o perfil da conta (`ConfiguracoesConta.tsx`) e coletar endereço antes da validação do contato.
+
+### Fluxo do cadastro (`CadastroUsuario.tsx`)
+
+| Etapa | Conteúdo |
+|---|---|
+| 1 | Dados pessoais |
+| 2 | **Endereço** (CEP, logradouro, número, bairro, cidade, UF) |
+| 3 | Validação do cadastro (WhatsApp, SMS ou e-mail) |
+| 4 | Senha |
+| 5 | Confirmação da placa do veículo |
+
+### Comportamento da etapa de endereço
+
+- Consulta automática de CEP (ViaCEP) ao informar 8 dígitos; campos preenchidos quando a API responde.
+- Preenchimento manual quando o CEP não retorna dados ou a consulta falha (ver `src/TESTE_CEP.md`, incluindo CEPs `99999-*` para teste).
+- Validação obrigatória de endereço, número, bairro, cidade e estado antes de avançar.
+- Barra de progresso e rótulo **Etapa X de 5** alinhados ao novo número de etapas.
+- Visual consistente com o restante do produto (paleta `#5B2E8C`).
+
+---
+
 ## Fase 1 — Refatoração SPMAR + Free Flow + Cartão
 
 **Data:** 2026-05-17
