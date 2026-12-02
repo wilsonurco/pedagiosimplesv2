@@ -30,6 +30,12 @@ export function ResumoTotalConsulta({
   const badge =
     contagem === 1 ? `1 ${contagemUnidade}` : `${contagem} ${contagemUnidade}`;
 
+  const badgeEl = (
+    <div className="bg-[#F4EFFB] text-[#5B2E8C] text-xs font-semibold px-3 py-1.5 rounded-full w-fit flex-shrink-0">
+      {badge}
+    </div>
+  );
+
   return (
     <div
       className={`bg-white rounded-xl border border-[#DCDDE3] h-full ${
@@ -39,11 +45,15 @@ export function ResumoTotalConsulta({
       <div
         className={`border border-[#DCDDE3] rounded-xl h-full flex flex-col justify-center ${
           compact
-            ? "px-4 py-3 gap-3"
+            ? "px-4 py-3"
             : "px-5 py-4 gap-4 sm:flex-row sm:items-center sm:justify-between"
         }`}
       >
-        <div className={`flex items-center min-w-0 ${compact ? "gap-3" : "gap-4"}`}>
+        <div
+          className={`flex min-w-0 ${
+            compact ? "items-start gap-3" : "items-center gap-4"
+          }`}
+        >
           <div
             className={`bg-[#F7F5FB] rounded-lg flex items-center justify-center flex-shrink-0 ${
               compact ? "w-9 h-9" : "w-10 h-10"
@@ -71,11 +81,10 @@ export function ResumoTotalConsulta({
                 {detalheOpcional}
               </p>
             )}
+            {compact && <div className="mt-2">{badgeEl}</div>}
           </div>
         </div>
-        <div className="bg-[#F4EFFB] text-[#5B2E8C] text-xs font-semibold px-3 py-1.5 rounded-full w-fit flex-shrink-0">
-          {badge}
-        </div>
+        {!compact && badgeEl}
       </div>
     </div>
   );
