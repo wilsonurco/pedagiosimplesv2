@@ -51,18 +51,14 @@ export function ResumoTotalConsulta({
       >
         <div
           className={`flex min-w-0 ${
-            compact ? "items-start gap-3" : "items-center gap-4"
+            compact ? "items-start" : "items-center gap-4"
           }`}
         >
-          <div
-            className={`bg-[#F7F5FB] rounded-lg flex items-center justify-center flex-shrink-0 ${
-              compact ? "w-9 h-9" : "w-10 h-10"
-            }`}
-          >
-            <DollarSign
-              className={`text-[#5B2E8C] ${compact ? "h-4 w-4" : "h-5 w-5"}`}
-            />
-          </div>
+          {!compact && (
+            <div className="w-10 h-10 bg-[#F7F5FB] rounded-lg flex items-center justify-center flex-shrink-0">
+              <DollarSign className="h-5 w-5 text-[#5B2E8C]" />
+            </div>
+          )}
           <div className="min-w-0">
             <p className="text-xs text-[#8A8B95] mb-0.5 leading-tight">{rotulo}</p>
             <p
