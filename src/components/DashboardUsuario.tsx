@@ -767,7 +767,7 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
       {/* Banner — Tag Move Mais (após o usuário ver a "dor" das pendências) */}
       {passagensTodas.length > 0 && (
         <a
-          href="https://web.movemais.com/para-voce#planos"
+          href="https://web.movemais.com/para-voce?utm_source=pedagiosimples#planos"
           target="_blank"
           rel="noopener noreferrer"
           className="group rounded-xl bg-[#5D0085] px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 hover:brightness-105 transition-all shadow-sm"
