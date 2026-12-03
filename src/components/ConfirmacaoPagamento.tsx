@@ -274,7 +274,7 @@ export function ConfirmacaoPagamento({ onVoltar, onIrParaDashboard, dadosPagamen
 
           {/* Banner upsell — Tag Move Mais */}
           <a
-            href="https://movemais.com/?utm_source=pedagiosimples"
+            href="https://web.movemais.com/para-voce#planos"
             target="_blank"
             rel="noopener noreferrer"
             className="group rounded-xl bg-[#5D0085] px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 mb-8 hover:brightness-105 transition-all shadow-sm"
