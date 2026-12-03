@@ -282,7 +282,7 @@ export function ConfirmacaoPagamento({ onVoltar, onIrParaDashboard, dadosPagamen
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-white text-sm sm:text-base">
               <span>
                 Adquira sua <strong className="font-semibold">TAG</strong>{" "}
-                <span className="font-black tracking-tight text-white">movemais</span> com
+                <span className="font-black tracking-tight text-white">Move Mais</span> com
               </span>
               <span className="inline-flex items-center px-3.5 py-1 rounded-xl bg-white text-[#5D0085] font-bold text-xs sm:text-sm whitespace-nowrap shadow-xs">
                 12 meses de isenção da taxa de recarga
