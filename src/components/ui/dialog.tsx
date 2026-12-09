@@ -64,7 +64,7 @@ const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 z-50 rounded-lg p-1.5 text-[#8A8B95] hover:text-[#1A1B23] hover:bg-[#F4EFFB] transition-colors cursor-pointer focus:outline-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5">
         <XIcon />
-        <span className="sr-only">Close</span>
+        <span className="sr-only">Fechar</span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>

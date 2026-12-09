@@ -1,3 +1,4 @@
+import { BannerAdesao } from "./BannerAdesao";
 import { useState, useEffect } from "react";
 import { ConsultarNovaPlacaForm } from "./ConsultarNovaPlacaForm";
 import { PagamentoSummary } from "./PagamentoSummary";
@@ -766,25 +767,7 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
 
       {/* Banner — Tag Move Mais (após o usuário ver a "dor" das pendências) */}
       {passagensTodas.length > 0 && (
-        <a
-          href="https://web.movemais.com/para-voce?utm_source=pedagiosimples#planos"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group rounded-xl bg-[#5D0085] px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-4 hover:brightness-105 transition-all shadow-sm"
-        >
-          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-white text-sm sm:text-base">
-            <span>
-              Adquira sua <strong className="font-semibold">TAG</strong>{" "}
-              <span className="font-black tracking-tight text-white">Move Mais</span> com
-            </span>
-            <span className="inline-flex items-center px-3.5 py-1 rounded-xl bg-white text-[#5D0085] font-bold text-xs sm:text-sm whitespace-nowrap shadow-xs">
-              12 meses de isenção da taxa de recarga
-            </span>
-          </div>
-          <span className="flex-shrink-0 inline-flex items-center justify-center text-xs sm:text-sm font-bold uppercase tracking-wider bg-[#20996D] group-hover:bg-[#1a835c] text-white px-5 py-2.5 rounded-xl whitespace-nowrap transition-colors shadow-xs">
-            QUERO MINHA TAG
-          </span>
-        </a>
+        <BannerAdesao dadosUsuario={dadosUsuario} />
       )}
 
       {/* Feed de atividade recente — colapsável */}

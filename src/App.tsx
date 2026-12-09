@@ -359,6 +359,7 @@ export default function App() {
           onVoltar={handleVoltarParaLanding}
           onIrParaDashboard={handleIrParaDashboard}
           dadosPagamento={dadosPagamento}
+          dadosUsuario={dadosUsuario}
           usuarioLogado={usuarioLogado}
         />
       </>

@@ -351,6 +351,11 @@ export function ConfiguracoesConta({
       }
     }
 
+    onAtualizarDadosUsuario?.({
+      nome: dadosPessoais.nome,
+      email: dadosPessoais.email,
+      telefone: dadosPessoais.telefone,
+    });
     toast.success('✓ Alterações salvas com sucesso!', {
       description: 'Suas informações pessoais foram atualizadas.',
       duration: 5000,
