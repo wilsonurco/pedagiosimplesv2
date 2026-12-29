@@ -30,6 +30,7 @@ import {
   type NovoCartaoInput,
 } from "./utils/cartoesCadastrados";
 import LogoCinza from "./imports/LogoCinza";
+import { HERO_LQIP_DESKTOP, HERO_LQIP_MOBILE } from "./assets/heroPlaceholders";
 import { LoginConcessionaria } from "./components/LoginConcessionaria";
 import { DashboardConcessionaria } from "./components/DashboardConcessionaria";
 import { LandingBeneficios } from "./components/LandingBeneficios";
@@ -486,19 +487,19 @@ export default function App() {
         <CardContent className="p-4 sm:p-6">
           {!mostrandoResultados && (
             <>
-<div className="mb-4 sm:mb-6 text-center">
-                <div className="inline-flex items-center gap-1.5 bg-[#FBE8C5] text-[#9A5B00] border border-[#F4C97A] rounded-full px-3 py-1 text-xs font-semibold mb-3">
+              <div className="mb-3 sm:mb-6 text-center">
+                <div className="inline-flex items-center gap-1.5 bg-[#FBE8C5] text-[#9A5B00] border border-[#F4C97A] rounded-full px-3 py-1 text-xs font-semibold mb-2 sm:mb-3">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#C77700] animate-pulse" />
                   Consulta gratuita
                 </div>
-                <h3 className="text-lg sm:text-xl lg:text-2xl text-[#1A1B23] leading-relaxed mb-2">
+                <h3 className="text-base sm:text-xl lg:text-2xl text-[#1A1B23] leading-snug sm:leading-relaxed mb-2">
                   <strong className="text-[#5B2E8C]">Consulte suas pendências</strong>{" "}
                   de pedágio e <strong className="text-[#5B2E8C]">pague com zero complicações</strong>.
                 </h3>
                 <div className="w-12 h-1 bg-[#8B5FFF] rounded-full mx-auto" />
               </div>
 
-              <div className="mb-4 sm:mb-5">
+              <div className="mb-3 sm:mb-5">
                 <label htmlFor="hero-placa" className="block text-xs sm:text-sm font-medium text-[#5B2E8C] uppercase tracking-wide mb-2 text-center">
                   Placa do veículo
                 </label>
@@ -663,8 +664,13 @@ export default function App() {
       <Toaster />
       <AnimatedHero
         backgroundVideoUrl="/hero.mp4"
+        backgroundMobileVideoUrl="/hero-mobile.mp4"
+        posterImageUrl="/hero-poster.jpg"
+        posterMobileImageUrl="/hero-poster-mobile.jpg"
+        lqipDesktop={HERO_LQIP_DESKTOP}
+        lqipMobile={HERO_LQIP_MOBILE}
         logo={
-          <div className="w-44 h-10 brightness-0 invert">
+          <div className="w-36 sm:w-44 h-8 sm:h-10 brightness-0 invert">
             <LogoCinza />
           </div>
         }
