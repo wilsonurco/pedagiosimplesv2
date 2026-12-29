@@ -13,7 +13,7 @@ import {
 describe('cartoesCadastrados — regras de negócio', () => {
   const agora = new Date('2026-12-29T12:00:00Z')
 
-  it('inicia com 2 cartões (1 liberado para exclusão e 1 dentro da carência de 5 dias)', () => {
+  it('inicia com 2 cartões simulados já liberados para exclusão (mais de 5 dias)', () => {
     const iniciais = criarCartoesIniciais(agora)
     expect(iniciais).toHaveLength(2)
     expect(podeCadastrarCartao(iniciais)).toBe(true)
@@ -21,8 +21,7 @@ describe('cartoesCadastrados — regras de negócio', () => {
     const s1 = statusExclusaoCartao(iniciais[0].cadastradoEm, agora)
     const s2 = statusExclusaoCartao(iniciais[1].cadastradoEm, agora)
     expect(s1.podeExcluir).toBe(true)
-    expect(s2.podeExcluir).toBe(false)
-    expect(s2.diasRestantes).toBe(3)
+    expect(s2.podeExcluir).toBe(true)
   })
 
   it('permite cadastrar até 3 cartões e bloqueia o 4º', () => {
@@ -55,20 +54,40 @@ describe('cartoesCadastrados — regras de negócio', () => {
     expect(r4.ok).toBe(false)
   })
 
-  it('impede exclusão antes de 5 dias e libera após 5 dias completos', () => {
+  it('impede exclusão de cartão recém-incluído antes de 5 dias e libera após 5 dias completos', () => {
     const iniciais = criarCartoesIniciais(agora)
-    const recente = iniciais[1] // cadastrado há 2 dias
+    const inclusao = adicionarCartaoCadastrado(
+      iniciais,
+      {
+        bandeira: 'elo',
+        ultimos4: '9012',
+        nomePortador: 'João da Silva',
+        validade: '09/30',
+      },
+      agora
+    )
+    expect(inclusao.ok).toBe(true)
+    if (!inclusao.ok) return
 
-    const tentativaBloqueada = removerCartaoCadastrado(iniciais, recente.id, agora)
+    const doisDiasDepois = new Date(agora.getTime() + 2 * 24 * 60 * 60 * 1000)
+    const tentativaBloqueada = removerCartaoCadastrado(
+      inclusao.cartoes,
+      inclusao.novo.id,
+      doisDiasDepois
+    )
     expect(tentativaBloqueada.ok).toBe(false)
 
     const cincoDiasDepois = new Date(
-      new Date(recente.cadastradoEm).getTime() + DIAS_BLOQUEIO_EXCLUSAO * 24 * 60 * 60 * 1000 + 1000
+      agora.getTime() + DIAS_BLOQUEIO_EXCLUSAO * 24 * 60 * 60 * 1000 + 1000
     )
-    const tentativaLiberada = removerCartaoCadastrado(iniciais, recente.id, cincoDiasDepois)
+    const tentativaLiberada = removerCartaoCadastrado(
+      inclusao.cartoes,
+      inclusao.novo.id,
+      cincoDiasDepois
+    )
     expect(tentativaLiberada.ok).toBe(true)
     if (tentativaLiberada.ok) {
-      expect(tentativaLiberada.cartoes).toHaveLength(1)
+      expect(tentativaLiberada.cartoes).toHaveLength(2)
     }
   })
 

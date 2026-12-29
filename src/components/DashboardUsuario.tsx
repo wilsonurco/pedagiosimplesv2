@@ -41,9 +41,7 @@ import { VeiculosCadastrados } from "./VeiculosCadastrados";
 import { ConfiguracoesConta } from "./ConfiguracoesConta";
 import { TotalPago } from "./TotalPago";
 import { FormasPagamentoConta } from "./FormasPagamentoConta";
-import { DadosCartaoMascarado } from "./BandeiraCartaoIcon";
 import {
-  MAX_CARTOES_CREDITO,
   criarCartoesIniciais,
   type CartaoCadastrado,
   type NovoCartaoInput,
@@ -90,8 +88,6 @@ export function DashboardUsuario({
   const [abaSelecionada, setAbaSelecionada] = useState('home');
   const [cartoesFallback] = useState<CartaoCadastrado[]>(() => criarCartoesIniciais());
   const cartoesCadastrados = cartoesProp ?? cartoesFallback;
-  const cartaoPrincipal =
-    cartoesCadastrados.find((c) => c.isPrincipal) ?? cartoesCadastrados[0] ?? null;
     
     // Garantir que sempre temos dados do usuário, mesmo que básicos
     const usuario = dadosUsuario || {
@@ -867,39 +863,6 @@ export function DashboardUsuario({
                     onProsseguir={handleProsseguir}
                     formatCurrency={formatCurrency}
                   />
-                </CardContent>
-              </Card>
-
-              {/* Atalho contextual: Cartões cadastrados */}
-              <Card className="border border-[#DCDDE3]">
-                <CardContent className="p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#1A1B23] flex items-center gap-1.5">
-                      <CreditCard className="h-3.5 w-3.5 text-[#5B2E8C]" />
-                      Cartões ({cartoesCadastrados.length}/{MAX_CARTOES_CREDITO})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setAbaSelecionada('formas-pagamento')}
-                      className="text-xs font-medium text-[#5B2E8C] hover:text-[#8B5FFF] transition-colors"
-                    >
-                      Gerenciar
-                    </button>
-                  </div>
-
-                  {cartaoPrincipal ? (
-                    <div className="bg-[#F2F2F4] rounded-xl px-3.5 h-11 flex items-center">
-                      <DadosCartaoMascarado
-                        bandeira={cartaoPrincipal.bandeira}
-                        ultimos4={cartaoPrincipal.ultimos4}
-                        size="sm"
-                      />
-                    </div>
-                  ) : (
-                    <p className="text-xs text-[#5B5C68]">
-                      Cadastre até {MAX_CARTOES_CREDITO} cartões de crédito para pagar em 1 clique.
-                    </p>
-                  )}
                 </CardContent>
               </Card>
             </div>

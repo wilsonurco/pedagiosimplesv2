@@ -32,7 +32,7 @@ export interface StatusExclusaoCartao {
 export const MAX_CARTOES_CREDITO = 3
 export const DIAS_BLOQUEIO_EXCLUSAO = 5
 const MS_POR_DIA = 24 * 60 * 60 * 1000
-const STORAGE_KEY = 'pedagio_simples_cartoes_v1'
+const STORAGE_KEY = 'pedagio_simples_cartoes_v2'
 
 export function labelBandeira(bandeira: BandeiraCartaoSalvo): string {
   if (bandeira === 'master') return 'Mastercard'
@@ -77,7 +77,7 @@ export function statusExclusaoCartao(
 
 export function criarCartoesIniciais(referencia: Date = new Date()): CartaoCadastrado[] {
   const quatorzeDiasAtras = new Date(referencia.getTime() - 14 * MS_POR_DIA).toISOString()
-  const doisDiasAtras = new Date(referencia.getTime() - 2 * MS_POR_DIA).toISOString()
+  const oitoDiasAtras = new Date(referencia.getTime() - 8 * MS_POR_DIA).toISOString()
 
   return [
     {
@@ -91,11 +91,11 @@ export function criarCartoesIniciais(referencia: Date = new Date()): CartaoCadas
     },
     {
       id: 'card-inicial-2',
-      bandeira: 'master',
+      bandeira: 'visa',
       ultimos4: '5678',
       nomePortador: 'JOÃO DA SILVA',
       validade: '11/28',
-      cadastradoEm: doisDiasAtras,
+      cadastradoEm: oitoDiasAtras,
       isPrincipal: false,
     },
   ]
