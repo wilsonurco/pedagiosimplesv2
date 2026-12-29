@@ -40,6 +40,14 @@ import { HistoricoPagamentos } from "./HistoricoPagamentos";
 import { VeiculosCadastrados } from "./VeiculosCadastrados";
 import { ConfiguracoesConta } from "./ConfiguracoesConta";
 import { TotalPago } from "./TotalPago";
+import { FormasPagamentoConta } from "./FormasPagamentoConta";
+import { DadosCartaoMascarado } from "./BandeiraCartaoIcon";
+import {
+  MAX_CARTOES_CREDITO,
+  criarCartoesIniciais,
+  type CartaoCadastrado,
+  type NovoCartaoInput,
+} from "../utils/cartoesCadastrados";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Checkbox } from "./ui/checkbox";
 import { gerarDebitos, agregarPorTipo, proximoVencimento, filtrarPorTipo, filtrarPorStatus, type Passagem } from '../utils/simulator';
@@ -55,12 +63,35 @@ interface DashboardUsuarioProps {
   onIrParaPagamentoDireto?: (placa: string) => void;
   dadosUsuario: any;
   onAtualizarDadosUsuario?: (dados: Record<string, unknown>) => void;
+  cartoesCadastrados?: CartaoCadastrado[];
+  onAdicionarCartao?: (
+    novo: NovoCartaoInput
+  ) => { ok: true; novo: CartaoCadastrado } | { ok: false; erro: string };
+  onRemoverCartao?: (id: string) => { ok: true } | { ok: false; erro: string };
+  onDefinirCartaoPrincipal?: (id: string) => void;
 }
 
 
 
-export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, onIrParaCheckout, onIrParaConsulta, onIrParaPagamentoDireto, dadosUsuario, onAtualizarDadosUsuario }: DashboardUsuarioProps) {
+export function DashboardUsuario({
+  onLogout,
+  onExcluirConta,
+  onIrParaPagamento,
+  onIrParaCheckout,
+  onIrParaConsulta,
+  onIrParaPagamentoDireto,
+  dadosUsuario,
+  onAtualizarDadosUsuario,
+  cartoesCadastrados: cartoesProp,
+  onAdicionarCartao,
+  onRemoverCartao,
+  onDefinirCartaoPrincipal,
+}: DashboardUsuarioProps) {
   const [abaSelecionada, setAbaSelecionada] = useState('home');
+  const [cartoesFallback] = useState<CartaoCadastrado[]>(() => criarCartoesIniciais());
+  const cartoesCadastrados = cartoesProp ?? cartoesFallback;
+  const cartaoPrincipal =
+    cartoesCadastrados.find((c) => c.isPrincipal) ?? cartoesCadastrados[0] ?? null;
     
     // Garantir que sempre temos dados do usuário, mesmo que básicos
     const usuario = dadosUsuario || {
@@ -317,11 +348,18 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
   const veiculosMonitorados = placasUsuario.length;
 
   // Configuração das abas para navegação
-  const tabs = [
+  const tabs: Array<{
+    id: string;
+    label: string;
+    shortLabel?: string;
+    icon: typeof CreditCard;
+    hasAlert?: boolean;
+  }> = [
     { id: 'home', label: 'Pendências', icon: passagensTodas.length === 0 ? CheckCircle : AlertTriangle, hasAlert: vencendoEmBreve > 0 },
     { id: 'historico', label: 'Histórico', icon: History },
-    { id: 'total-pago', label: 'Total Pago', icon: CreditCard },
+    { id: 'total-pago', label: 'Total Pago', shortLabel: 'Total', icon: Wallet },
     { id: 'veiculos', label: 'Veículos', icon: Car },
+    { id: 'formas-pagamento', label: 'Formas de Pagamento', shortLabel: 'Cartões', icon: CreditCard },
     { id: 'conta', label: 'Conta', icon: User }
   ];
 
@@ -831,6 +869,39 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
                   />
                 </CardContent>
               </Card>
+
+              {/* Atalho contextual: Cartões cadastrados */}
+              <Card className="border border-[#DCDDE3]">
+                <CardContent className="p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#1A1B23] flex items-center gap-1.5">
+                      <CreditCard className="h-3.5 w-3.5 text-[#5B2E8C]" />
+                      Cartões ({cartoesCadastrados.length}/{MAX_CARTOES_CREDITO})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAbaSelecionada('formas-pagamento')}
+                      className="text-xs font-medium text-[#5B2E8C] hover:text-[#8B5FFF] transition-colors"
+                    >
+                      Gerenciar
+                    </button>
+                  </div>
+
+                  {cartaoPrincipal ? (
+                    <div className="bg-[#F2F2F4] rounded-xl px-3.5 h-11 flex items-center">
+                      <DadosCartaoMascarado
+                        bandeira={cartaoPrincipal.bandeira}
+                        ultimos4={cartaoPrincipal.ultimos4}
+                        size="sm"
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#5B5C68]">
+                      Cadastre até {MAX_CARTOES_CREDITO} cartões de crédito para pagar em 1 clique.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
             </div>
           </div>
         )}
@@ -848,6 +919,23 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
         return <TotalPago dadosUsuario={usuario} />;
       case 'veiculos':
         return <VeiculosCadastrados onIrParaConsulta={onIrParaConsulta} onIrParaPagamentoDireto={onIrParaPagamentoDireto} />;
+      case 'formas-pagamento':
+        return (
+          <FormasPagamentoConta
+            cartoes={cartoesCadastrados}
+            onAdicionarCartao={
+              onAdicionarCartao ??
+              (() => ({ ok: false, erro: 'Gerenciamento indisponível.' }))
+            }
+            onRemoverCartao={
+              onRemoverCartao ??
+              (() => ({ ok: false, erro: 'Gerenciamento indisponível.' }))
+            }
+            onDefinirPrincipal={onDefinirCartaoPrincipal ?? (() => {})}
+            totalPendenciasAbertas={passagensTodas.length}
+            onIrParaPendencias={() => setAbaSelecionada('home')}
+          />
+        );
       case 'conta':
         return (
           <ConfiguracoesConta
@@ -855,6 +943,8 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
             onLogout={onLogout}
             onExcluirConta={onExcluirConta}
             onAtualizarDadosUsuario={onAtualizarDadosUsuario}
+            cartoesCadastrados={cartoesCadastrados}
+            onGerenciarCartoes={() => setAbaSelecionada('formas-pagamento')}
           />
         );
       default:
@@ -906,7 +996,7 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
         {/* Desktop Navigation - Hidden on Mobile */}
         <div className="hidden md:block bg-white border-t border-[#DCDDE3]">
           <div className="px-4 py-3">
-            <nav className="flex items-center gap-8">
+            <nav className="flex items-center gap-3 lg:gap-6 flex-wrap">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = abaSelecionada === tab.id;
@@ -915,14 +1005,23 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
                   <button
                     key={tab.id}
                     onClick={() => setAbaSelecionada(tab.id)}
-                    className={`relative flex items-center gap-3 px-4 py-2 rounded-lg transition-all duration-200 ${
+                    className={`relative flex items-center gap-2.5 px-3.5 lg:px-4 py-2 rounded-lg transition-all duration-200 ${
                       isActive 
                         ? (tab.hasAlert ? 'bg-gradient-to-r from-[#C8324A] to-[#E05270] text-white shadow-lg' : 'bg-[#5B2E8C] text-white shadow-sm')
                         : (tab.hasAlert ? 'text-[#C8324A] hover:text-[#C8324A] hover:bg-[#F8D7DD]' : 'text-[#8A8B95] hover:text-[#5B2E8C] hover:bg-[#F7F5FB]')
                     }`}
                   >
                     <Icon className="h-5 w-5" />
-                    <span className="font-medium">{tab.label}</span>
+                    <span className="font-medium">
+                      {tab.shortLabel ? (
+                        <>
+                          <span className="hidden lg:inline">{tab.label}</span>
+                          <span className="lg:hidden">{tab.shortLabel}</span>
+                        </>
+                      ) : (
+                        tab.label
+                      )}
+                    </span>
                     {tab.hasAlert && (
                       <div className="absolute -top-1 -right-1 w-3 h-3 bg-[#C8324A] rounded-full flex items-center justify-center">
                         <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
@@ -946,7 +1045,7 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
 
       {/* Bottom Navigation - Mobile Only */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#DCDDE3] z-50">
-        <div className="grid grid-cols-5 h-16">
+        <div className="grid grid-cols-6 h-16">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = abaSelecionada === tab.id;
@@ -962,7 +1061,7 @@ export function DashboardUsuario({ onLogout, onExcluirConta, onIrParaPagamento, 
                 }`}
               >
                 <Icon className="h-4.5 w-4.5" />
-                <span className="text-[10px] font-medium leading-none">{tab.label}</span>
+                <span className="text-[10px] font-medium leading-none">{tab.shortLabel ?? tab.label}</span>
                 {tab.hasAlert && (
                   <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#C8324A] rounded-full"></div>
                 )}

@@ -22,9 +22,16 @@ import {
   MapPin,
   Loader2,
   XCircle,
-  Zap
+  Zap,
+  CreditCard,
+  ChevronRight
 } from "lucide-react";
 import { EnderecoFormSection } from "./EnderecoFormSection";
+import { DadosCartaoMascarado } from "./BandeiraCartaoIcon";
+import {
+  MAX_CARTOES_CREDITO,
+  type CartaoCadastrado,
+} from "../utils/cartoesCadastrados";
 import { consultarViaCep } from "../utils/enderecoCep";
 import {
   estadoEnderecoFromPersistido,
@@ -38,6 +45,8 @@ interface ConfiguracoesContaProps {
   onLogout: () => void;
   onExcluirConta: () => void;
   onAtualizarDadosUsuario?: (dados: Record<string, unknown>) => void;
+  cartoesCadastrados?: CartaoCadastrado[];
+  onGerenciarCartoes?: () => void;
 }
 
 export function ConfiguracoesConta({
@@ -45,6 +54,8 @@ export function ConfiguracoesConta({
   onLogout,
   onExcluirConta,
   onAtualizarDadosUsuario,
+  cartoesCadastrados = [],
+  onGerenciarCartoes,
 }: ConfiguracoesContaProps) {
   const enderecoInicial = estadoEnderecoFromPersistido(dadosUsuario ?? {});
 
@@ -793,6 +804,54 @@ export function ConfiguracoesConta({
           ) : (
             <div className="space-y-4">
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Forma de pagamento — Cartões cadastrados */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-[#5B2E8C]" />
+              Forma de pagamento
+            </CardTitle>
+            <p className="text-xs text-[#5B5C68] mt-1">
+              {cartoesCadastrados.length} de {MAX_CARTOES_CREDITO} cartões de crédito cadastrados
+            </p>
+          </div>
+          {onGerenciarCartoes && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onGerenciarCartoes}
+              className="border-[#5B2E8C] text-[#5B2E8C] hover:bg-[#5B2E8C] hover:text-white"
+            >
+              Gerenciar cartões
+              <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent>
+          {cartoesCadastrados.length > 0 ? (
+            <div className="space-y-2.5">
+              {cartoesCadastrados.map((cartao) => (
+                <div
+                  key={cartao.id}
+                  className="bg-[#F2F2F4] rounded-2xl px-5 h-14 flex items-center"
+                >
+                  <DadosCartaoMascarado
+                    bandeira={cartao.bandeira}
+                    ultimos4={cartao.ultimos4}
+                    size="md"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-[#5B5C68]">
+              Nenhum cartão de crédito cadastrado. Você pode incluir até {MAX_CARTOES_CREDITO} cartões.
+            </p>
           )}
         </CardContent>
       </Card>

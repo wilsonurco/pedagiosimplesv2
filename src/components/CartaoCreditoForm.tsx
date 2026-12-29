@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
-import { CreditCard, CheckCircle2 } from 'lucide-react'
+import { CreditCard, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { BandeiraCartaoIcon } from './BandeiraCartaoIcon'
 import {
   detectarBandeira,
   validarLuhn,
@@ -101,25 +102,38 @@ export function CartaoCreditoForm({ onValidChange }: CartaoCreditoFormProps) {
   }
 
   const bandeiraNaoSuportada = numeroLimpo.length >= 6 && bandeira === null
+  const numeroLuhnInvalido = numeroLimpo.length >= 16 && bandeira !== null && !validarLuhn(numeroLimpo)
+  const validadeInvalida = validade.length === 5 && !validadeOk
 
   return (
     <div className="space-y-4 mt-4">
+      <div className="bg-[#FBE8C5]/75 border border-[#F4C97A] rounded-xl px-3.5 py-2.5 flex items-start gap-2.5">
+        <AlertTriangle className="h-4 w-4 text-[#9A5B00] flex-shrink-0 mt-0.5" />
+        <p className="text-xs text-[#7A4800] leading-relaxed">
+          <strong>Não é permitido cadastrar cartão temporário.</strong> Utilize apenas cartão físico ou virtual recorrente.
+        </p>
+      </div>
+
       <div>
         <Label className="text-sm font-medium text-[#1A1B23]">Número do cartão</Label>
-        <div className="relative">
+        <div className="relative mt-1">
           <Input
             value={numero}
             onChange={(e) => handleNumero(e.target.value)}
             placeholder="0000 0000 0000 0000"
             inputMode="numeric"
-            className="font-mono pr-20"
+            className="font-mono pr-16"
             maxLength={19}
           />
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-            {bandeira ? <LogoBandeira bandeira={bandeira} /> : <CreditCard className="h-4 w-4 text-[#8A8B95]" />}
+          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            {bandeira ? (
+              <BandeiraCartaoIcon bandeira={bandeira} size="sm" />
+            ) : (
+              <CreditCard className="h-4 w-4 text-[#8A8B95]" />
+            )}
           </div>
         </div>
-        {bandeira === 'elo' && (
+        {bandeira === 'elo' && !numeroLuhnInvalido && (
           <p className="text-xs text-[#0E8B5A] mt-1 flex items-center gap-1">
             <CheckCircle2 className="h-3 w-3" />
             Parceiro Pedágio Simples
@@ -127,7 +141,12 @@ export function CartaoCreditoForm({ onValidChange }: CartaoCreditoFormProps) {
         )}
         {bandeiraNaoSuportada && (
           <p className="text-xs text-[#C8324A] mt-1">
-            Bandeira não suportada. Use ELO, Visa ou Mastercard.
+            Bandeira não suportada. Use Mastercard, Visa ou Elo.
+          </p>
+        )}
+        {numeroLuhnInvalido && (
+          <p className="text-xs text-[#C8324A] mt-1">
+            Número de cartão inválido. Confira os dígitos informados.
           </p>
         )}
       </div>
@@ -140,8 +159,14 @@ export function CartaoCreditoForm({ onValidChange }: CartaoCreditoFormProps) {
             onChange={(e) => handleValidade(e.target.value)}
             placeholder="MM/AA"
             inputMode="numeric"
+            className="mt-1"
             maxLength={5}
           />
+          {validadeInvalida && (
+            <p className="text-xs text-[#C8324A] mt-1">
+              Validade inválida ou vencida.
+            </p>
+          )}
         </div>
         <div>
           <Label className="text-sm font-medium text-[#1A1B23]">CVV</Label>
@@ -151,6 +176,7 @@ export function CartaoCreditoForm({ onValidChange }: CartaoCreditoFormProps) {
             onChange={(e) => handleCvv(e.target.value)}
             placeholder="000"
             inputMode="numeric"
+            className="mt-1"
             maxLength={3}
           />
         </div>
@@ -162,7 +188,7 @@ export function CartaoCreditoForm({ onValidChange }: CartaoCreditoFormProps) {
           value={nome}
           onChange={(e) => handleNome(e.target.value)}
           placeholder="JOÃO DA SILVA"
-          className="uppercase"
+          className="uppercase mt-1"
         />
       </div>
     </div>

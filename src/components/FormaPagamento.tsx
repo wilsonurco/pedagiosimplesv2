@@ -4,9 +4,16 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
 import { Badge } from "./ui/badge";
-import { ArrowLeft, Smartphone, Shield, Clock, QrCode, Car, CheckCircle2, AlertCircle, Copy, Check, Lock, CreditCard } from "lucide-react";
+import { ArrowLeft, Smartphone, Shield, Clock, QrCode, Car, CheckCircle2, AlertCircle, Copy, Check, Lock, CreditCard, Plus, Info } from "lucide-react";
 import { useState, useEffect } from "react";
-import { CartaoCreditoForm, type DadosCartao } from './CartaoCreditoForm'
+import { CartaoCreditoForm, type DadosCartao } from './CartaoCreditoForm';
+import { DadosCartaoMascarado } from './BandeiraCartaoIcon';
+import {
+  MAX_CARTOES_CREDITO,
+  podeCadastrarCartao,
+  type CartaoCadastrado,
+  type NovoCartaoInput,
+} from '../utils/cartoesCadastrados';
 
 interface FormaPagamentoProps {
   onBack: () => void;
@@ -14,10 +21,30 @@ interface FormaPagamentoProps {
   onPIX?: (debitos: any[], valorTotal: number) => void;
   valorTotal: number;
   debitosSelecionados?: any[];
+  cartoesCadastrados?: CartaoCadastrado[];
+  onSalvarCartao?: (
+    novo: NovoCartaoInput
+  ) => { ok: true; novo: CartaoCadastrado } | { ok: false; erro: string };
+  usuarioLogado?: boolean;
 }
 
-export function FormaPagamento({ onBack, onPagar, onPIX, valorTotal, debitosSelecionados = [] }: FormaPagamentoProps) {
+export function FormaPagamento({
+  onBack,
+  onPagar,
+  onPIX,
+  valorTotal,
+  debitosSelecionados = [],
+  cartoesCadastrados = [],
+  onSalvarCartao,
+  usuarioLogado = false,
+}: FormaPagamentoProps) {
   const [formaPagamento, setFormaPagamento] = useState<'pix' | 'cartao'>('pix');
+  const cartaoPrincipalInicial =
+    cartoesCadastrados.find((c) => c.isPrincipal)?.id ?? cartoesCadastrados[0]?.id ?? null;
+  const [modoCartao, setModoCartao] = useState<'salvo' | 'novo'>(
+    cartoesCadastrados.length > 0 ? 'salvo' : 'novo'
+  );
+  const [cartaoSalvoId, setCartaoSalvoId] = useState<string | null>(cartaoPrincipalInicial);
   const [cartaoValido, setCartaoValido] = useState(false);
   const [dadosCartao, setDadosCartao] = useState<DadosCartao | null>(null);
   const [processandoCartao, setProcessandoCartao] = useState(false);
@@ -66,8 +93,17 @@ export function FormaPagamento({ onBack, onPagar, onPIX, valorTotal, debitosSele
 
 
 
+  const cartaoSalvoSelecionado =
+    cartoesCadastrados.find((c) => c.id === cartaoSalvoId) ?? cartoesCadastrados[0] ?? null;
+  const usandoCartaoSalvo =
+    formaPagamento === 'cartao' && cartoesCadastrados.length > 0 && modoCartao === 'salvo';
+
   // Validação do formulário
-  const isFormValid = () => formaPagamento === 'pix' || (formaPagamento === 'cartao' && cartaoValido);
+  const isFormValid = () => {
+    if (formaPagamento === 'pix') return true;
+    if (usandoCartaoSalvo) return Boolean(cartaoSalvoSelecionado);
+    return cartaoValido;
+  };
 
   // Copiar chave PIX
   const copiarChavePix = async () => {
@@ -93,7 +129,25 @@ export function FormaPagamento({ onBack, onPagar, onPIX, valorTotal, debitosSele
       if (onPIX) onPIX(debitosSelecionados, valorTotal);
       return;
     }
-    // Cartão
+
+    // Cartão salvo
+    if (usandoCartaoSalvo && cartaoSalvoSelecionado) {
+      setProcessandoCartao(true);
+      setErroCartao(null);
+      setTimeout(() => {
+        onPagar({
+          formaPagamento: 'cartao',
+          bandeira: cartaoSalvoSelecionado.bandeira,
+          ultimos4: cartaoSalvoSelecionado.ultimos4,
+          nome: cartaoSalvoSelecionado.nomePortador,
+          valorTotal,
+          debitosSelecionados,
+        });
+      }, 1500);
+      return;
+    }
+
+    // Novo cartão digitado no checkout
     if (!dadosCartao) return;
     setProcessandoCartao(true);
     setErroCartao(null);
@@ -104,6 +158,32 @@ export function FormaPagamento({ onBack, onPagar, onPIX, valorTotal, debitosSele
         setErroCartao('Pagamento recusado pela operadora. Tente outro cartão.');
         return;
       }
+
+      // Todo novo cartão utilizado no pagamento é obrigatoriamente cadastrado na conta (não é permitido cartão temporário/avulso)
+      if (onSalvarCartao && dadosCartao.bandeira) {
+        if (!podeCadastrarCartao(cartoesCadastrados)) {
+          setProcessandoCartao(false);
+          setErroCartao(
+            `Limite de ${MAX_CARTOES_CREDITO} cartões cadastrados atingido. Não é permitido pagar com cartão temporário/avulso.`
+          );
+          return;
+        }
+
+        const cadastro = onSalvarCartao({
+          bandeira: dadosCartao.bandeira,
+          ultimos4,
+          nomePortador: dadosCartao.nome,
+          validade: dadosCartao.validade,
+          isPrincipal: cartoesCadastrados.length === 0,
+        });
+
+        if (!cadastro.ok) {
+          setProcessandoCartao(false);
+          setErroCartao(cadastro.erro);
+          return;
+        }
+      }
+
       onPagar({
         formaPagamento: 'cartao',
         bandeira: dadosCartao.bandeira,
@@ -168,12 +248,20 @@ export function FormaPagamento({ onBack, onPagar, onPIX, valorTotal, debitosSele
                 <div className="flex-1 space-y-2 sm:space-y-3">
                   <CardTitle className="text-lg sm:text-xl lg:text-2xl text-[#1A1B23] flex items-center gap-2 sm:gap-3">
                     <div className="w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 bg-gradient-to-br from-[#8B5FFF] to-[#7142B8] rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0">
-                      <QrCode className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6 text-white" />
+                      {formaPagamento === 'cartao' ? (
+                        <CreditCard className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6 text-white" />
+                      ) : (
+                        <QrCode className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6 text-white" />
+                      )}
                     </div>
-                    <span className="font-bold">Pagamento via PIX</span>
+                    <span className="font-bold">
+                      {formaPagamento === 'cartao' ? 'Pagamento com Cartão' : 'Pagamento via PIX'}
+                    </span>
                   </CardTitle>
                   <p className="text-sm sm:text-base text-[#8A8B95] pl-10 sm:pl-13 lg:pl-15">
-                    Pague de forma rápida e segura
+                    {formaPagamento === 'cartao'
+                      ? 'Use um dos seus até 3 cartões cadastrados ou informe um novo cartão'
+                      : 'Pague de forma rápida e segura'}
                   </p>
                 </div>
                 
@@ -283,10 +371,9 @@ export function FormaPagamento({ onBack, onPagar, onPIX, valorTotal, debitosSele
                 </button>
 
                 {/* Cartão de crédito */}
-                <button
-                  type="button"
+                <div
                   onClick={() => setFormaPagamento('cartao')}
-                  className={`w-full text-left group relative overflow-hidden rounded-xl sm:rounded-2xl p-4 sm:p-5 border-2 transition-all ${
+                  className={`w-full text-left group relative overflow-hidden rounded-xl sm:rounded-2xl p-4 sm:p-5 border-2 transition-all cursor-pointer ${
                     formaPagamento === 'cartao'
                       ? 'border-[#8B5FFF] bg-gradient-to-br from-[#8B5FFF]/5 to-[#5B2E8C]/5 shadow-lg ring-2 ring-[#8B5FFF]/20'
                       : 'border-[#DCDDE3] bg-white hover:border-[#8B5FFF]/40'
@@ -300,28 +387,137 @@ export function FormaPagamento({ onBack, onPagar, onPIX, valorTotal, debitosSele
                         {formaPagamento === 'cartao' && <CheckCircle2 className="h-3 w-3 text-white" />}
                       </div>
                     </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <div className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-[#8B5FFF] to-[#5B2E8C] rounded-xl flex items-center justify-center flex-shrink-0">
-                          <CreditCard className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-[#8B5FFF] to-[#5B2E8C] rounded-xl flex items-center justify-center flex-shrink-0">
+                            <CreditCard className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                          </div>
+                          <div>
+                            <h3 className="text-lg sm:text-xl font-bold text-[#1A1B23]">Cartão de crédito</h3>
+                            <p className="text-sm text-[#8A8B95]">Mastercard, Visa e Elo aceitos • Pagamento à vista</p>
+                          </div>
                         </div>
-                        <div>
-                          <h3 className="text-lg sm:text-xl font-bold text-[#1A1B23]">Cartão de crédito</h3>
-                          <p className="text-sm text-[#8A8B95]">Mastercard, Visa e Elo aceitos</p>
-                        </div>
+
+                        {cartoesCadastrados.length > 0 && (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#EDE7F6] text-[#5B2E8C]">
+                            {cartoesCadastrados.length} de {MAX_CARTOES_CREDITO} salvos
+                          </span>
+                        )}
                       </div>
+
                       {formaPagamento === 'cartao' && (
-                        <CartaoCreditoForm
-                          onValidChange={(valido, dados) => {
-                            setCartaoValido(valido)
-                            setDadosCartao(dados)
-                            setErroCartao(null)
-                          }}
-                        />
+                        <div
+                          className="mt-4 space-y-4 cursor-default"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {/* Seletor de cartões salvos */}
+                          {cartoesCadastrados.length > 0 && (
+                            <div className="space-y-2.5">
+                              <p className="text-xs font-semibold text-[#5B5C68] uppercase tracking-wide">
+                                Cartões cadastrados
+                              </p>
+
+                              <div className="space-y-2">
+                                {cartoesCadastrados.map((cartao) => {
+                                  const selecionado =
+                                    modoCartao === 'salvo' &&
+                                    (cartaoSalvoSelecionado?.id === cartao.id);
+
+                                  return (
+                                    <button
+                                      key={cartao.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setModoCartao('salvo');
+                                        setCartaoSalvoId(cartao.id);
+                                        setErroCartao(null);
+                                      }}
+                                      className={`w-full flex items-center justify-between gap-3 rounded-2xl px-5 h-14 border transition-all text-left ${
+                                        selecionado
+                                          ? 'bg-white border-[#5B2E8C] ring-2 ring-[#5B2E8C]/15'
+                                          : 'bg-[#F2F2F4] border-transparent hover:bg-[#ECECF1]'
+                                      }`}
+                                    >
+                                      <DadosCartaoMascarado
+                                        bandeira={cartao.bandeira}
+                                        ultimos4={cartao.ultimos4}
+                                        size="md"
+                                      />
+
+                                      <div
+                                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                                          selecionado
+                                            ? 'border-[#5B2E8C] bg-[#5B2E8C]'
+                                            : 'border-[#C6C7CF]'
+                                        }`}
+                                      >
+                                        {selecionado && (
+                                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                        )}
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+
+                                {/* Cadastrar novo cartão (somente se ainda não atingiu o limite de 3 — sem cartão temporário/avulso) */}
+                                {podeCadastrarCartao(cartoesCadastrados) ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setModoCartao('novo');
+                                      setErroCartao(null);
+                                    }}
+                                    className={`w-full flex items-center justify-between gap-3 rounded-2xl px-5 h-12 border border-dashed transition-all text-left ${
+                                      modoCartao === 'novo'
+                                        ? 'bg-white border-[#5B2E8C] text-[#5B2E8C] ring-2 ring-[#5B2E8C]/15'
+                                        : 'bg-white/70 border-[#C6C7CF] text-[#5B5C68] hover:border-[#5B2E8C] hover:text-[#5B2E8C]'
+                                    }`}
+                                  >
+                                    <span className="inline-flex items-center gap-2 text-sm font-medium">
+                                      <Plus className="h-4 w-4" />
+                                      Cadastrar novo cartão de crédito
+                                    </span>
+                                  </button>
+                                ) : (
+                                  <div className="bg-[#F3F1F8] rounded-xl px-4 py-3 flex items-start gap-2.5">
+                                    <Info className="h-4 w-4 text-[#5B2E8C] flex-shrink-0 mt-0.5" />
+                                    <p className="text-xs text-[#5B5C68] leading-relaxed">
+                                      Limite de {MAX_CARTOES_CREDITO} cartões cadastrados atingido. Selecione um dos cartões acima (não é permitido usar cartão temporário).
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Formulário de novo cartão (somente quando há vaga para cadastro) */}
+                          {(cartoesCadastrados.length === 0 ||
+                            (modoCartao === 'novo' && podeCadastrarCartao(cartoesCadastrados))) && (
+                            <div className="bg-white border border-[#DCDDE3] rounded-xl p-4 space-y-3">
+                              <CartaoCreditoForm
+                                onValidChange={(valido, dados) => {
+                                  setCartaoValido(valido);
+                                  setDadosCartao(dados);
+                                  setErroCartao(null);
+                                }}
+                              />
+
+                              {usuarioLogado && (
+                                <div className="pt-2 border-t border-[#ECECF1] flex items-start gap-2 text-xs text-[#5B5C68]">
+                                  <Info className="h-3.5 w-3.5 text-[#5B2E8C] flex-shrink-0 mt-0.5" />
+                                  <span>
+                                    Este cartão será cadastrado na sua conta ({cartoesCadastrados.length + 1} de {MAX_CARTOES_CREDITO}). Exclusão liberada somente após 5 dias.
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
-                </button>
+                </div>
               </div>
 
               {/* Botão de Pagamento */}

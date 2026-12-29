@@ -20,6 +20,15 @@ import { Footer } from "./components/Footer";
 import { Toaster } from "./components/ui/sonner";
 import { validarPlaca, formatarPlacaInput, isPlacaCompleta } from "./utils/placaValidation";
 import { gerarDebitos, agregarPorTipo, type Passagem } from "./utils/simulator";
+import {
+  carregarCartoesStorage,
+  salvarCartoesStorage,
+  adicionarCartaoCadastrado,
+  removerCartaoCadastrado,
+  definirCartaoPrincipal,
+  type CartaoCadastrado,
+  type NovoCartaoInput,
+} from "./utils/cartoesCadastrados";
 import LogoCinza from "./imports/LogoCinza";
 import { LoginConcessionaria } from "./components/LoginConcessionaria";
 import { DashboardConcessionaria } from "./components/DashboardConcessionaria";
@@ -38,6 +47,35 @@ export default function App() {
   const [valorTotalSelecionado, setValorTotalSelecionado] = useState<number>(0);
   const [placaConsultada, setPlacaConsultada] = useState<string>(''); // Placa que foi consultada para passar ao cadastro
   const [dadosGestor, setDadosGestor] = useState<any>(null);
+  const [cartoesCadastrados, setCartoesCadastrados] = useState<CartaoCadastrado[]>(() =>
+    carregarCartoesStorage()
+  );
+
+  const handleAdicionarCartao = (novo: NovoCartaoInput) => {
+    const resultado = adicionarCartaoCadastrado(cartoesCadastrados, novo);
+    if (resultado.ok) {
+      setCartoesCadastrados(resultado.cartoes);
+      salvarCartoesStorage(resultado.cartoes);
+      return { ok: true as const, novo: resultado.novo };
+    }
+    return resultado;
+  };
+
+  const handleRemoverCartao = (id: string) => {
+    const resultado = removerCartaoCadastrado(cartoesCadastrados, id);
+    if (resultado.ok) {
+      setCartoesCadastrados(resultado.cartoes);
+      salvarCartoesStorage(resultado.cartoes);
+      return { ok: true as const };
+    }
+    return resultado;
+  };
+
+  const handleDefinirCartaoPrincipal = (id: string) => {
+    const atualizados = definirCartaoPrincipal(cartoesCadastrados, id);
+    setCartoesCadastrados(atualizados);
+    salvarCartoesStorage(atualizados);
+  };
 
   // Estados do formulário da landing page
   const [placaValue, setPlacaValue] = useState('');
@@ -332,6 +370,9 @@ export default function App() {
           onPIX={handleIrParaPIX}
           valorTotal={valorTotalSelecionado}
           debitosSelecionados={debitosSelecionados}
+          cartoesCadastrados={usuarioLogado ? cartoesCadastrados : []}
+          onSalvarCartao={usuarioLogado ? handleAdicionarCartao : undefined}
+          usuarioLogado={usuarioLogado}
         />
       </>
     );
@@ -394,6 +435,10 @@ export default function App() {
           onIrParaPagamentoDireto={handleIrParaPagamentoDireto}
           dadosUsuario={dadosUsuario}
           onAtualizarDadosUsuario={handleAtualizarDadosUsuario}
+          cartoesCadastrados={cartoesCadastrados}
+          onAdicionarCartao={handleAdicionarCartao}
+          onRemoverCartao={handleRemoverCartao}
+          onDefinirCartaoPrincipal={handleDefinirCartaoPrincipal}
         />
       </>
     );
